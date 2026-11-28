@@ -51,8 +51,7 @@ v1.0 (code 1, 2026-11-28): drei Modi, Wochenrückblick, drei Übungen,
 Foto des Tages, Verlauf mit Suche, Auswertung, Sicherung als Datei,
 Erinnerungen morgens und abends, Diktat, Export. Selbsttest 34/34, im Browser
 durchgespielt (Handy-Format, alle Modi, Foto-Verkleinerung, Sicherung hin und
-zurück). Release-APK gebaut und am 2026-11-28 auf den Pixel installiert. Am Gerät bestätigt (2026-11-28): Diktat, Foto aus der Galerie, Health-OS-Export samt Debrief-Skill. Gepusht nach GitHub (guushansen-pixel/lichtblick, Branch master).
+zurück). Release-APK gebaut und am 2026-11-28 auf den Pixel installiert. Am Gerät bestätigt (2026-11-28): Diktat, Foto aus der Galerie (auch hochkant), Speichern unter, Health-OS-Export samt Debrief-Skill. Gepusht nach GitHub (guushansen-pixel/lichtblick, Branch master).
 
 Am Gerät noch offen: Erinnerungen (Berechtigungsdialog, Zustellung,
-Neustart, Tipp öffnet die richtige Runde), Bildausrichtung bei Hochkant-
-Fotos, „Speichern unter“, Icon.
+Neustart, Tipp öffnet die richtige Runde) und Icon.
