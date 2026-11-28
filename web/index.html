@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Lichtblick</title>
+<style>
+:root {
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+  --bg: #16131C; --card: #221D2A; --card2: #1B1722; --line: #352D40; --txt: #F2EDE7; --muted: #A79EB1;
+  --sun: #F2B84B; --dusk: #A99BEB; --coral: #EC8B6C; --good: #5CC48E; --bad: #E5674F; --input: #120F17;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--txt);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#app { max-width: 560px; margin: 0 auto; padding: calc(var(--sat) + 8px) 14px calc(var(--sab) + 86px); }
+header { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+header h1 { font-size: 20px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#back { background: none; border: 0; color: var(--txt); font-size: 30px; line-height: 1; padding: 0 12px 4px 0; }
+#back[hidden] { display: none; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 13px 14px; margin: 10px 0; }
+.card h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.card.sun { border-color: rgba(242,184,75,.55); } .card.dusk { border-color: rgba(169,155,235,.55); }
+.card.quote { background: linear-gradient(135deg, #2A2030, #221D2A); }
+.quote .q { font-size: 17px; line-height: 1.4; } .quote .a { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.muted { color: var(--muted); } .small { font-size: 13px; } .good { color: var(--good); } .bad { color: var(--bad); }
+.sunc { color: var(--sun); } .duskc { color: var(--dusk); }
+.big { font-size: 26px; font-weight: 700; }
+.hello { font-size: 24px; font-weight: 700; margin: 6px 0 0; } .date { color: var(--muted); }
+button { font: inherit; color: var(--txt); background: #2C2535; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+button:disabled { opacity: .5; }
+button.primary { background: var(--sun); border-color: var(--sun); color: #231A08; font-weight: 700; }
+button.primary.dusk { background: var(--dusk); border-color: var(--dusk); color: #17122B; }
+button.block { display: block; width: 100%; margin-top: 10px; }
+button.ghost { background: none; } button.danger { color: var(--bad); }
+button.small { font-size: 13px; padding: 6px 10px; }
+button.link { background: none; border: 0; padding: 4px 0; color: var(--sun); font-size: 14px; }
+button.go { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 12px 14px; }
+button.go b { display: block; font-size: 16px; } button.go span { display: block; font-size: 13px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 14px; padding: 7px 11px; border-radius: 20px; }
+.chip.on { background: var(--sun); border-color: var(--sun); color: #231A08; font-weight: 600; }
+.dusk-mode .chip.on, .card.dusk .chip.on { background: var(--dusk); border-color: var(--dusk); color: #17122B; }
+.chips.modes { display: grid; grid-template-columns: repeat(3, 1fr); }
+.chips.modes .chip { padding: 7px 4px; line-height: 1.2; } .chips.modes .chip small { display: block; font-size: 11px; }
+.chip small { opacity: .75; font-weight: 400; }
+.row { display: flex; gap: 8px; align-items: center; } .row > .grow { flex: 1; min-width: 0; }
+.item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.item:first-of-type { border-top: 0; } .item > .grow { flex: 1; min-width: 0; } .item.tap { cursor: pointer; }
+.tag { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: #2C2535; color: var(--muted); white-space: nowrap; }
+label.f { display: block; margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.hint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.prompt { font-size: 13px; color: var(--sun); display: flex; gap: 6px; align-items: flex-start; margin: 2px 0 5px; }
+.dusk-mode .prompt { color: var(--dusk); }
+.prompt span { flex: 1; } .prompt button { padding: 0 6px; font-size: 15px; border: 0; background: none; color: inherit; }
+label.c { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+label.c input { width: 22px; height: 22px; flex: 0 0 auto; accent-color: var(--sun); }
+input[type=text], input[type=time], input[type=search], select, textarea { font: inherit; color: var(--txt); background: var(--input); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; }
+input[type=time], select { color-scheme: dark; }
+input:focus, textarea:focus { outline: 2px solid rgba(242,184,75,.45); border-color: transparent; }
+textarea { min-height: 72px; resize: vertical; }
+.fw { display: flex; gap: 6px; align-items: flex-start; } .fw > :first-child { flex: 1; min-width: 0; }
+.fw + .fw { margin-top: 6px; }
+button.mic { flex: 0 0 auto; width: 44px; height: 42px; padding: 0; font-size: 19px; }
+.sub { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; margin-top: 8px; background: var(--card2); }
+.sub .n { font-size: 12px; color: var(--muted); }
+.why { margin-top: 6px; }
+.sim { font-size: 13px; color: var(--coral); margin-top: 5px; }
+.sc-row { margin: 10px 0 0; } .sc-row:first-of-type { margin-top: 0; }
+.sc-l { font-size: 14px; margin-bottom: 5px; } .sc-l b { font-weight: 600; } .sc-l span { color: var(--muted); }
+.sc { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.sc button { padding: 8px 0; font-size: 14px; border-radius: 9px; }
+.sc button.on { background: var(--sun); border-color: var(--sun); color: #231A08; font-weight: 700; }
+.dusk-mode .sc button.on { background: var(--dusk); border-color: var(--dusk); color: #17122B; }
+.prog { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin: 4px 0 2px; }
+.prog i { display: block; height: 100%; background: var(--sun); transition: width .2s; }
+.dusk-mode .prog i { background: var(--dusk); }
+.photo { width: 100%; border-radius: 12px; display: block; margin-top: 6px; }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+.thumbs div { position: relative; } .thumbs span { position: absolute; left: 6px; bottom: 5px; font-size: 11px; background: rgba(0,0,0,.55); padding: 1px 6px; border-radius: 6px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+.week .d { font-size: 12px; color: var(--muted); }
+.dot { width: 30px; height: 30px; border-radius: 50%; margin: 4px auto 0; border: 2px solid var(--line); overflow: hidden; display: flex; flex-direction: column; }
+.dot i { flex: 1; } .dot i.m { background: var(--sun); } .dot i.e { background: var(--dusk); }
+.dot.today { border-color: var(--txt); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal .h { font-size: 12px; color: var(--muted); padding: 2px 0; }
+.cal button { padding: 6px 0 4px; border-radius: 10px; font-size: 14px; background: var(--card2); min-height: 46px; }
+.cal button.today { border-color: var(--txt); } .cal button.ph { border-color: var(--coral); }
+.cal button.out { visibility: hidden; }
+.cal .ds { display: flex; gap: 3px; justify-content: center; height: 7px; margin-top: 3px; }
+.cal .ds i { width: 7px; height: 7px; border-radius: 50%; } .cal .ds i.m { background: var(--sun); } .cal .ds i.e { background: var(--dusk); }
+.kv { margin: 10px 0 0; } .kv .k { font-size: 13px; color: var(--muted); } .kv .v { white-space: pre-wrap; word-wrap: break-word; }
+.kv ol { margin: 2px 0 0; padding-left: 20px; } .kv li + li { margin-top: 3px; } .kv li i { color: var(--muted); font-style: normal; display: block; font-size: 14px; }
+.bar { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.bar .l { width: 108px; flex: 0 0 auto; } .bar .t { flex: 1; height: 10px; background: var(--input); border-radius: 5px; overflow: hidden; }
+.bar .t i { display: block; height: 100%; background: var(--dusk); border-radius: 5px; } .bar .v { width: 44px; text-align: right; color: var(--muted); }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 90px; } .bars div { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+.bars i { display: block; background: var(--sun); border-radius: 4px 4px 0 0; margin: 0 auto 3px; width: 70%; min-height: 2px; }
+svg.chart { width: 100%; height: 150px; display: block; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 4px; } .legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+.words { display: flex; flex-wrap: wrap; gap: 6px; } .words span { background: #2C2535; border-radius: 12px; padding: 3px 9px; font-size: 14px; }
+mark { background: rgba(242,184,75,.35); color: inherit; border-radius: 3px; }
+nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: rgba(22,19,28,.96); border-top: 1px solid var(--line);
+  display: flex; justify-content: center; padding: 6px 6px calc(var(--sab) + 6px); }
+nav#tabs[hidden] { display: none; }
+nav#tabs > div { display: flex; width: 100%; max-width: 560px; }
+nav#tabs button { flex: 1; background: none; border: 0; padding: 4px 0; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+nav#tabs button b { font-size: 20px; font-weight: 400; line-height: 1.2; }
+nav#tabs button.on { color: var(--sun); }
+#modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+#modal[hidden] { display: none; }
+#modal > div { background: var(--card); width: 100%; max-width: 560px; max-height: 92%; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 18px 16px calc(var(--sab) + 16px); }
+#modal h3 { margin: 0 0 6px; }
+.btns { display: flex; gap: 8px; margin-top: 14px; } .btns button { flex: 1; }
+textarea.mono { height: 150px; font: 12px/1.4 monospace; }
+#toast { position: fixed; left: 50%; bottom: calc(var(--sab) + 84px); transform: translateX(-50%); background: #3A3146; color: var(--txt); padding: 9px 14px; border-radius: 12px; font-size: 14px; z-index: 30; max-width: 90%; text-align: center; }
+#toast[hidden] { display: none; }
+.foot { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+.about p { margin: 8px 0; } .about h3 { font-size: 16px; margin: 16px 0 4px; } .about li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><button id="back" aria-label="Zurück" hidden>‹</button><h1 id="title">Lichtblick</h1></header>
+  <main id="view"></main>
+</div>
+<nav id="tabs"><div>
+  <button data-tab="#/"><b>☀</b>Heute</button>
+  <button data-tab="#/hist"><b>▦</b>Verlauf</button>
+  <button data-tab="#/stats"><b>↗</b>Auswertung</button>
+  <button data-tab="#/ex"><b>✎</b>Übungen</button>
+  <button data-tab="#/set"><b>⚙</b>Mehr</button>
+</div></nav>
+<div id="modal" hidden><div id="modal-in"></div></div>
+<div id="toast" hidden></div>
+<input type="file" id="file-in" hidden>
+
+<script>
+'use strict';
+// =====================================================================
+// Lichtblick: Dankbarkeits- und Journal-App. Morgen- und Abendrunde in drei
+// Modi (Kurz im 5-Minuten-Stil, Standard mit Extras nach Brendon Burchard,
+// Voll mit dem ganzen Burchard-Programm), dazu Wochenrueckblick, Uebungen
+// (Dankesbrief, mentale Subtraktion, Best Possible Self), Foto des Tages,
+// Verlauf, Auswertung und optionaler Export fuer den Health-OS-Chat.
+// Alle Fragen selbst formuliert, keine Buchzitate. Details in README.md.
+// Aufbau: Hilfen -> Inhalte (Fragen, Modi) -> Daten -> Fotos -> Sprache ->
+//         Bruecke -> reine Funktionen -> Ansichten -> Dialoge -> Selbsttest.
+// =====================================================================
+const $ = id => document.getElementById(id);
+const VERSION = '1.0';
+
+// ---------------------------------------------------------------- Hilfen
+function dstr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function today() { return dstr(new Date()); }
+function addDays(date, n) { const d = new Date(date + 'T12:00'); d.setDate(d.getDate() + n); return dstr(d); }
+function dayNum(date) { return Math.round(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 864e5); }
+function dow(date) { return new Date(date + 'T12:00').getDay(); }            // 0 = Sonntag
+function monIdx(date) { return (dow(date) + 6) % 7; }                          // 0 = Montag
+function weekKey(date) { return addDays(date, -monIdx(date)); }
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+function dShort(s) { return s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' : ''; }
+function dLong(s) { return s ? WD[dow(s)] + ' ' + dShort(s) + s.slice(0, 4) : ''; }
+function dNice(s) { return WDL[dow(s)] + ', ' + (+s.slice(8, 10)) + '. ' + MON[+s.slice(5, 7) - 1]; }
+function nowHM() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function short(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function getPath(o, p) { return p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o); }
+function setPath(o, p, v) {
+  const ks = p.split('.'); let a = o;
+  for (let i = 0; i < ks.length - 1; i++) {
+    if (a[ks[i]] == null || typeof a[ks[i]] !== 'object') a[ks[i]] = /^\d+$/.test(ks[i + 1]) ? [] : {};
+    a = a[ks[i]];
+  }
+  a[ks[ks.length - 1]] = v;
+}
+function filled(v) {
+  if (v == null) return false;
+  if (typeof v === 'number') return true;
+  if (typeof v === 'string') return v.trim().length > 0;
+  if (Array.isArray(v)) return v.some(filled);
+  if (typeof v === 'object') return Object.keys(v).some(k => k !== 'p' && filled(v[k]));
+  return !!v;
+}
+function appendText(old, add) { old = String(old || '').trim(); add = String(add || '').trim(); if (!add) return old; return old ? old + (/[.!?]$/.test(old) ? ' ' : ', ') + add : add.charAt(0).toUpperCase() + add.slice(1); }
+
+// ---------------------------------------------------------------- Inhalte
+// Leitfragen fuer die Dankbarkeit. Rotieren nach "am laengsten nicht gezeigt",
+// damit die Uebung nicht abstumpft (hedonische Gewoehnung). Eigene Texte.
+const GRAT_PROMPTS = [
+  'Ein Mensch, ohne den dein Leben ärmer wäre',
+  'Etwas Kleines von gestern, das gut war',
+  'Etwas an deinem Körper, das einfach funktioniert',
+  'Eine Fähigkeit, die du dir erarbeitet hast',
+  'Etwas, das jemand für dich getan hat, ohne es zu müssen',
+  'Ein Ort, an dem du gern bist',
+  'Etwas, das heute leichter ist als vor einem Jahr',
+  'Etwas Selbstverständliches: Wasser, Wärme, Sicherheit …',
+  'Eine Erinnerung, die dich heute noch wärmt',
+  'Ein Problem, aus dem am Ende etwas Gutes wurde',
+  'Ein Ding in deinem Zuhause, das dir das Leben leichter macht',
+  'Ein Mensch, der dir etwas beigebracht hat',
+  'Etwas in der Natur, das dir zuletzt aufgefallen ist',
+  'Ein Gespräch, das dir gutgetan hat',
+  'Etwas an deiner Arbeit, das Sinn ergibt',
+  'Ein Essen oder Getränk, auf das du dich heute freust',
+  'Eine Schwierigkeit, die dich stärker gemacht hat',
+  'Jemand, der an dich glaubt',
+  'Etwas, das du heute erleben darfst',
+  'Ein Buch, Lied oder Film, der dich geprägt hat',
+  'Eine Freiheit, die viele Menschen nicht haben',
+  'Ein ruhiger Moment, den du zuletzt hattest',
+  'Etwas, worüber du zuletzt gelacht hast',
+  'Eine Gewohnheit, die dir guttut',
+  'Eine Erfindung, ohne die dein Alltag mühsam wäre',
+  'Ein Mensch aus deiner Familie und etwas Bestimmtes an ihm',
+  'Ein Fortschritt, den du gemacht hast, auch ein kleiner',
+  'Stell dir vor, ein Mensch wäre nie in dein Leben gekommen: Was fehlte?',
+  'Etwas, das hätte schiefgehen können, aber gut ging',
+  'Ein Teil deines Körpers, der heute nicht wehtut',
+  'Jemand, der freundlich war, ohne dich zu kennen',
+  'Etwas, auf das du dich diese Woche freust',
+  'Eine Entscheidung von früher, über die du heute froh bist',
+  'Etwas, das du heute riechen, schmecken oder hören wirst',
+  'Eine Chance, die du gerade hast',
+  'Ein Freund oder eine Freundin und ein Moment mit ihr oder ihm'
+];
+// Vorschlaege fuer "Ich bin …" (eigene Saetze, rotieren taeglich)
+const AFFIRMATIONS = [
+  'Ich bin jemand, der dranbleibt, auch wenn es zäh wird.',
+  'Ich bin ruhig, auch wenn es um mich herum hektisch ist.',
+  'Ich bin jemand, der wirklich zuhört.',
+  'Ich bin freundlich zu mir, wenn etwas nicht klappt.',
+  'Ich bin präsent bei den Menschen, die mir wichtig sind.',
+  'Ich bin mutig genug, das Wichtige zuerst zu tun.',
+  'Ich bin stark genug für das, was heute kommt.',
+  'Ich bin neugierig statt besorgt.',
+  'Ich bin jemand, der seinen Körper gut behandelt.',
+  'Ich bin geduldig mit mir und mit anderen.',
+  'Ich bin dankbar für das, was schon da ist.',
+  'Ich bin klar in dem, was ich will.',
+  'Ich bin jemand, der anderen den Tag leichter macht.',
+  'Ich bin gelassen, weil ich mein Bestes gebe.',
+  'Ich bin offen für das Gute, das heute passiert.',
+  'Ich bin genug, so wie ich heute antrete.'
+];
+const FEELINGS = ['Ruhig', 'Fokussiert', 'Gelassen', 'Energisch', 'Freundlich', 'Mutig', 'Neugierig', 'Dankbar', 'Leicht', 'Präsent', 'Zuversichtlich', 'Geduldig', 'Verspielt', 'Klar', 'Stark', 'Liebevoll'];
+// Zitat des Tages: gemeinfreie Texte in eigener Uebersetzung oder eigene Saetze.
+const QUOTES = [
+  { t: 'Denk weniger an das, was dir fehlt, als an das, was du hast. Wähl das Beste davon und überleg, wie sehr du es suchen würdest, wenn du es nicht hättest.', a: 'Marc Aurel, Selbstbetrachtungen 7,27' },
+  { t: 'Arm ist nicht, wer wenig hat, sondern wer mehr will.', a: 'Seneca, Briefe an Lucilius 2' },
+  { t: 'Während wir das Leben aufschieben, läuft es an uns vorbei.', a: 'Seneca, Briefe an Lucilius 1' },
+  { t: 'Leben muss man ein ganzes Leben lang lernen.', a: 'Seneca, Von der Kürze des Lebens 7' },
+  { t: 'Die Seele nimmt die Farbe ihrer Gedanken an.', a: 'Marc Aurel, Selbstbetrachtungen 5,16' },
+  { t: 'Nicht die Dinge selbst beunruhigen uns, sondern unsere Meinungen über die Dinge.', a: 'Epiktet, Handbüchlein 5' },
+  { t: 'Dankbarkeit ist nicht nur die größte der Tugenden, sondern die Mutter aller übrigen.', a: 'Cicero, Rede für Plancius 80' },
+  { t: 'Wer sich nicht über das grämt, was er nicht hat, sondern sich über das freut, was er hat, ist ein kluger Mensch.', a: 'Epiktet, Fragment' },
+  { t: 'Man sollte alle Tage wenigstens ein kleines Lied hören, ein gutes Gedicht lesen, ein treffliches Gemälde sehen und, wenn es möglich zu machen wäre, einige vernünftige Worte sprechen.', a: 'Goethe, Wilhelm Meisters Lehrjahre' },
+  { t: 'Die Zeit, die du heute hast, ist die einzige, über die du verfügst.', a: 'nach Seneca' },
+  { t: 'Das Glück deines Lebens hängt von der Beschaffenheit deiner Gedanken ab.', a: 'Marc Aurel, Selbstbetrachtungen' },
+  { t: 'Ein guter Tag besteht selten aus großen Dingen, sondern aus kleinen, die man bemerkt.', a: 'Lichtblick' },
+  { t: 'Was du heute bemerkst, kannst du morgen wiederfinden.', a: 'Lichtblick' },
+  { t: 'Dankbarkeit ändert nicht, was passiert ist. Sie ändert, was du davon mitnimmst.', a: 'Lichtblick' },
+  { t: 'Wer jemandem dankt, gewinnt zweimal: den Moment und den Menschen.', a: 'Lichtblick' },
+  { t: 'Nicht jeder Tag ist gut. Aber in fast jedem Tag steckt etwas Gutes.', a: 'Lichtblick' },
+  { t: 'Konkret schlägt groß: lieber „der Kaffee mit Anna“ als „meine Freunde“.', a: 'Lichtblick' },
+  { t: 'Die beste Zeit, etwas Wichtiges anzufangen, ist bevor der Tag dich anfängt.', a: 'Lichtblick' },
+  { t: 'Energie folgt Aufmerksamkeit.', a: 'Lichtblick' },
+  { t: 'Mut ist oft nur ein Satz, den man trotzdem sagt.', a: 'Lichtblick' },
+  { t: 'Wer langsam isst, schmeckt mehr. Wer langsam lebt, sieht mehr.', a: 'Lichtblick' },
+  { t: 'Der Abend gehört dem, was gelungen ist. Der Morgen dem, was gelingen soll.', a: 'Lichtblick' }
+];
+
+// Felder. t: score (1-10), text, list (n Zeilen), grat (Dankbarkeit mit
+// Leitfrage), good (Lichtblick mit Ursache), aff, feel, woop, photo, free.
+// Schluessel nie umbenennen: Auswertung, Export und alte Eintraege lesen sie.
+const FIELDS = {
+  mood:     { t: 'score', label: 'Wie ist deine Stimmung gerade?', short: 'Stimmung' },
+  energy:   { t: 'score', label: 'Wie viel Energie hast du?', short: 'Energie' },
+  feel:     { t: 'feel', label: 'Wie willst du dich heute fühlen?', hint: 'Bis zu drei Wörter, die den Tag tragen sollen.' },
+  grat:     { t: 'grat', label: 'Wofür bist du dankbar?', hint: 'Konkret und klein schlägt groß und allgemein. Die Leitfrage ist ein Angebot, kein Muss.' },
+  great:    { t: 'list', n: 3, label: 'Was würde heute großartig machen?', hint: 'Dinge, die du selbst in der Hand hast.', ph: ['Zum Beispiel: 20 Minuten Spaziergang in der Mittagspause', '…', '…'] },
+  prio:     { t: 'list', n: 3, label: 'Deine drei Prioritäten', hint: 'Was bringt dich wirklich weiter? Die wichtigste zuerst.', ph: ['Priorität 1', 'Priorität 2', 'Priorität 3'] },
+  ifthen:   { t: 'text', label: 'Wenn-dann-Plan für Priorität 1', hint: 'Wann und wo genau fängst du an?', ph: 'Wenn ich vom Frühstück aufstehe, dann …' },
+  woop:     { t: 'woop', label: 'WOOP für dein Tagesziel', hint: 'Wunsch, bestes Ergebnis, inneres Hindernis, Plan. Wirkt besser als reines positives Denken.' },
+  needs:    { t: 'text', label: 'Wer braucht dich heute in Bestform?', hint: 'Und was heißt das konkret für dein Verhalten?', ph: '…' },
+  appr:     { t: 'text', label: 'Wem zeigst du heute Wertschätzung, und wie?', hint: 'Ein Dank, ein Kompliment, eine kleine Überraschung.', ph: '…' },
+  stress:   { t: 'text', label: 'Was nimmt heute Druck raus?', hint: 'Etwas weglassen, abgeben, früher anfangen, Nein sagen.', ph: '…' },
+  aff:      { t: 'aff', label: 'Wer willst du heute sein?', hint: 'Ein Satz, der mit „Ich bin“ beginnt.' },
+  free:     { t: 'free', label: 'Kopf frei', hint: 'Optional: alles, was raus will. Niemand liest mit.' },
+  eMood:    { t: 'score', label: 'Wie war deine Stimmung heute?', short: 'Stimmung' },
+  eClar:    { t: 'score', label: 'Wusstest du heute, was du willst und worauf es ankam?', short: 'Klarheit' },
+  eEnergy:  { t: 'score', label: 'Wie wach und kraftvoll warst du?', short: 'Energie' },
+  hpNec:    { t: 'score', label: 'Wie stark war dein innerer Grund, dranzubleiben?', short: 'Notwendigkeit' },
+  hpProd:   { t: 'score', label: 'Hast du am Wichtigen gearbeitet statt nur am Dringenden?', short: 'Produktivität' },
+  hpInfl:   { t: 'score', label: 'Hast du andere gut beeinflusst oder unterstützt?', short: 'Einfluss' },
+  hpCour:   { t: 'score', label: 'Hast du etwas gesagt oder getan, obwohl es unbequem war?', short: 'Mut' },
+  good:     { t: 'good', label: 'Drei Lichtblicke heute', hint: 'Was war gut? Und wie kam es dazu? Die Ursache zu benennen ist der wirksamste Teil.' },
+  went:     { t: 'text', label: 'Was lief heute richtig gut, und warum?', ph: '…' },
+  brave:    { t: 'text', label: 'Wo warst du heute mutig?', ph: '…' },
+  learned:  { t: 'text', label: 'Was hast du heute gelernt?', ph: '…' },
+  better:   { t: 'text', label: 'Was hätte den Tag noch besser gemacht?', hint: 'Ohne Selbstvorwurf: eine Stellschraube für morgen.', ph: '…' },
+  tomorrow: { t: 'text', label: 'Dein Fokus für morgen', ph: '…' },
+  photo:    { t: 'photo', label: 'Foto des Tages', hint: 'Optional. Ein Bild, das für diesen Tag steht.' }
+};
+const HP_KEYS = ['eClar', 'eEnergy', 'hpNec', 'hpProd', 'hpInfl', 'hpCour'];
+const MODES = {
+  kurz: { name: 'Kurz', mins: '≈ 5 Min',
+    m: ['grat', 'great', 'aff', 'free'],
+    e: ['good', 'better', 'photo', 'free'] },
+  std: { name: 'Standard', mins: '≈ 10 Min',
+    m: ['mood', 'energy', 'grat', 'great', 'prio', 'ifthen', 'appr', 'aff', 'free'],
+    e: ['eMood', 'eEnergy', 'eClar', 'good', 'learned', 'better', 'photo', 'free'] },
+  voll: { name: 'Voll', mins: '≈ 15 Min',
+    m: ['mood', 'energy', 'feel', 'grat', 'great', 'prio', 'woop', 'needs', 'appr', 'stress', 'aff', 'free'],
+    e: ['eMood', 'eClar', 'eEnergy', 'hpNec', 'hpProd', 'hpInfl', 'hpCour', 'good', 'went', 'brave', 'learned', 'better', 'tomorrow', 'photo', 'free'] }
+};
+const MODE_KEYS = ['kurz', 'std', 'voll'];
+const OPTIONAL = { free: 1, photo: 1 };
+const WEEK_FIELDS = [
+  { k: 'high', t: 'text', label: 'Der schönste Moment der Woche' },
+  { k: 'people', t: 'text', label: 'Wer hat deine Woche besser gemacht? Weiß die Person das?' },
+  { k: 'plus', t: 'text', label: 'Was hat dir Energie gegeben?' },
+  { k: 'minus', t: 'text', label: 'Was hat dich Energie gekostet?' },
+  { k: 'lesson', t: 'text', label: 'Was nimmst du aus dieser Woche mit?' },
+  { k: 'next', t: 'text', label: 'Worauf konzentrierst du dich nächste Woche?' },
+  { k: 'bps', t: 'area', opt: 1, label: 'Optional, 10 Minuten: Dein bestes mögliches Ich', hint: 'Stell dir vor, es ist ein Jahr später und alles ist so gut gelaufen, wie es realistisch möglich ist. Beschreib einen Tag in diesem Leben.' }
+];
+const EXERCISES = {
+  letter: { name: 'Dankesbrief', icon: '✉', sub: 'Einem Menschen konkret danken. Die Übung mit dem stärksten Sofort-Effekt.',
+    intro: 'Denk an einen Menschen, der viel für dich getan hat und dem du nie richtig gedankt hast. Schreib ihm so konkret wie möglich: was er getan hat, was es damals für dich bedeutet hat und was daraus geworden ist. Am stärksten wirkt der Brief, wenn du ihn vorliest oder abschickst.',
+    fields: [
+      { k: 'to', t: 'text', label: 'An wen?' },
+      { k: 'letter', t: 'area', label: 'Dein Brief', big: 1 },
+      { k: 'status', t: 'chips', label: 'Und dann?', opts: ['Noch nicht', 'Abgeschickt', 'Vorgelesen'] }
+    ], title: d => d.to ? 'An ' + d.to : 'Dankesbrief' },
+  sub: { name: 'Mentale Subtraktion', icon: '−', sub: 'Gutes wiedersehen, indem du es dir kurz wegdenkst.',
+    intro: 'Wähl etwas Gutes in deinem Leben: einen Menschen, eine Entscheidung, einen Zufall. Stell dir dann ausführlich vor, es hätte das nie gegeben. Was wäre anders gelaufen, was würde fehlen? Gewöhnung macht Gutes unsichtbar; das Wegdenken holt es zurück.',
+    fields: [
+      { k: 'what', t: 'text', label: 'Was oder wer?' },
+      { k: 'without', t: 'area', label: 'Wie wäre dein Leben ohne das verlaufen? Was alles würde fehlen?', big: 1 },
+      { k: 'now', t: 'area', label: 'Und jetzt: Was bedeutet es dir, dass es doch so gekommen ist?' }
+    ], title: d => d.what ? 'Ohne ' + d.what : 'Mentale Subtraktion' },
+  bps: { name: 'Bestes mögliches Ich', icon: '★', sub: 'Eine realistische, gute Zukunft ausmalen und einen ersten Schritt finden.',
+    intro: 'Stell dir vor, es ist ein Jahr später und alles ist so gut gelaufen, wie es realistisch möglich ist: Gesundheit, Beziehungen, Arbeit, was du in deiner freien Zeit tust. Schreib etwa zehn Minuten lang einen ganz normalen Tag in diesem Leben auf. Danach ein Schritt, der dich diese Woche ein Stück dorthin bringt.',
+    fields: [
+      { k: 'vision', t: 'area', label: 'Ein Tag in einem Jahr', big: 1 },
+      { k: 'step', t: 'text', label: 'Ein Schritt in diese Richtung, diese Woche' }
+    ], title: () => 'Bestes mögliches Ich' }
+};
+
+// ---------------------------------------------------------------- Daten
+const KEY = 'lichtblick.v1';
+const DEFAULT_CFG = { defMode: 'std', dayModes: ['', '', '', '', '', '', ''], weekDay: 0,
+  remM: { on: false, time: '07:00' }, remE: { on: false, time: '21:30' }, exportOn: false, exportText: false };
+function freshDb() { return { schema: 1, cfg: JSON.parse(JSON.stringify(DEFAULT_CFG)), days: {}, weeks: {}, ex: [], seen: {} }; }
+function normalize(j) {
+  const d = freshDb();
+  const c = j.cfg || {};
+  d.cfg = Object.assign(d.cfg, c, { remM: Object.assign({}, d.cfg.remM, c.remM), remE: Object.assign({}, d.cfg.remE, c.remE) });
+  if (!Array.isArray(d.cfg.dayModes) || d.cfg.dayModes.length !== 7) d.cfg.dayModes = DEFAULT_CFG.dayModes.slice();
+  if (!MODES[d.cfg.defMode]) d.cfg.defMode = 'std';
+  Object.keys(j.days || {}).forEach(k => {
+    const v = j.days[k]; if (!/^\d{4}-\d\d-\d\d$/.test(k) || !v || typeof v !== 'object') return;
+    const day = { photo: !!v.photo };
+    ['m', 'e'].forEach(r => { if (v[r] && typeof v[r] === 'object') day[r] = { mode: MODES[v[r].mode] ? v[r].mode : 'std', data: v[r].data || {}, done: !!v[r].done, at: v[r].at || '' }; });
+    d.days[k] = day;
+  });
+  Object.keys(j.weeks || {}).forEach(k => { const v = j.weeks[k]; if (v && typeof v === 'object') d.weeks[k] = { data: v.data || {}, done: !!v.done, at: v.at || '' }; });
+  d.ex = (j.ex || []).filter(x => x && x.id && EXERCISES[x.type]).map(x => ({ id: x.id, type: x.type, date: x.date || today(), data: x.data || {} }));
+  d.seen = j.seen && typeof j.seen === 'object' ? j.seen : {};
+  return d;
+}
+let saveOk = true;
+function loadDb() {
+  try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.days) return normalize(j); } catch (e) {}
+  return freshDb();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; } }
+const db = loadDb();
+
+function modeFor(date, cfg) { cfg = cfg || db.cfg; return cfg.dayModes[dow(date)] || cfg.defMode; }
+function round(date, r) { const d = db.days[date]; return d && d[r]; }
+function ensureRound(date, r, mode) {
+  const day = db.days[date] || (db.days[date] = { photo: false });
+  if (!day[r]) { day[r] = { mode: mode || modeFor(date), data: {}, done: false, at: '' }; }
+  if (r === 'm') assignPrompts(day.m.data, date, db);
+  return day[r];
+}
+
+// ---------------------------------------------------------------- Leitfragen-Rotation
+// Pro Slot die Leitfrage, die am laengsten nicht dran war (db.seen: Index ->
+// letztes Datum). Gleichstand: fester Hash aus Datum und Slot.
+function nextPrompt(date, slot, store, exclude) {
+  let best = -1, bestKey = null;
+  for (let i = 0; i < GRAT_PROMPTS.length; i++) {
+    if (exclude.indexOf(i) >= 0) continue;
+    const last = store.seen[i] ? dayNum(store.seen[i]) : -1e9;
+    const key = [last, hash(date + ':' + slot + ':' + i)];
+    if (bestKey === null || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = i; bestKey = key; }
+  }
+  store.seen[best] = date;
+  return best;
+}
+function assignPrompts(data, date, store) {
+  if (!Array.isArray(data.grat)) data.grat = [];
+  const used = data.grat.filter(g => g && typeof g.p === 'number').map(g => g.p);
+  for (let i = 0; i < 3; i++) {
+    if (!data.grat[i]) data.grat[i] = {};
+    if (typeof data.grat[i].p !== 'number') { const p = nextPrompt(date, i, store, used); data.grat[i].p = p; used.push(p); }
+  }
+}
+
+// ---------------------------------------------------------------- Aehnlichkeit
+// Hinweis, wenn ein Eintrag den letzten Tagen fast gleicht: Abwechslung und
+// Konkretheit halten die Uebung wirksam.
+const STOP = new Set(('der die das den dem des ein eine einer eines einem einen und oder aber auch mit ohne für fuer von vom zum zur zu im in am an auf aus bei nach über ueber unter vor hinter neben ist war sind waren bin bist sein hat habe haben hatte ich du er sie es wir ihr mich mir dich dir sich uns euch mein meine meinen meinem meiner dein deine sein seine ihre unser so sehr noch schon dass daß wie was wer wo als wenn weil da dann nur nicht kein keine heute gestern morgen mal man viel viele mehr ganz etwas alles immer wieder einfach gut gute guten gutes richtig wirklich diese dieser dieses diesem jetzt hier dort beim ums durch gegen bis seit doch ja nein endlich gerade eigentlich wieder').split(' '));
+function tokens(s) { return String(s || '').toLowerCase().replace(/[^a-zäöüß0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.replace(/(en|er|es|e|n|s)$/, '')); }
+function similarity(a, b) {
+  const A = new Set(tokens(a)), B = new Set(tokens(b));
+  if (!A.size || !B.size) return 0;
+  let inter = 0; A.forEach(w => { if (B.has(w)) inter++; });
+  return inter / (A.size + B.size - inter);
+}
+function similarRecent(text, date, field) {
+  if (tokens(text).length === 0) return null;
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(date, -i), day = db.days[d]; if (!day) continue;
+    const items = [];
+    ['m', 'e'].forEach(r => { if (day[r]) ['grat', 'good'].forEach(k => (day[r].data[k] || []).forEach(it => it && it.t && items.push(it.t))); });
+    for (const t of items) if (similarity(text, t) >= 0.6) return { date: d, text: t };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- Fotos (IndexedDB)
+// Fotos werden verkleinert (max. 1200 px, JPEG) und als Data-URL in IndexedDB
+// abgelegt, weil localStorage nur ein paar MB fasst.
+const Photos = (() => {
+  let dbp = null; const mem = {};
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise(res => {
+      try {
+        const rq = indexedDB.open('lichtblick', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('photos');
+        rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return dbp;
+  }
+  function tx(mode, fn) {
+    return open().then(idb => new Promise(res => {
+      if (!idb) { res(fn(null)); return; }
+      const t = idb.transaction('photos', mode), st = t.objectStore('photos'); let out;
+      const r = fn(st); if (r && 'onsuccess' in r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = () => res(undefined);
+    }));
+  }
+  return {
+    get: k => tx('readonly', st => st ? st.get(k) : null).then(v => v || mem[k] || null),
+    put: (k, v) => tx('readwrite', st => st ? st.put(v, k) : (mem[k] = v, null)),
+    del: k => tx('readwrite', st => st ? st.delete(k) : (delete mem[k], null)),
+    keys: () => tx('readonly', st => st ? st.getAllKeys() : null).then(v => v || Object.keys(mem)),
+    clear: () => tx('readwrite', st => st ? st.clear() : (Object.keys(mem).forEach(k => delete mem[k]), null))
+  };
+})();
+function shrinkImage(dataUrl, max) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => rej(new Error('Bild nicht lesbar'));
+    img.src = dataUrl;
+  });
+}
+
+// ---------------------------------------------------------------- Sprache (Diktat)
+// Auf dem Handy ueber window.LbAndroid.listen (android-src/LichtBridge.java,
+// RecognizerIntent), im Desktop-Browser ueber die Web Speech API.
+// window.LB_FAKE_VOICE (Liste von Antworten) ersetzt fuer den Test das Mikrofon.
+const NATIVE = window.LbAndroid;
+const Voice = (() => {
+  let seq = 1; const waits = {};
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  window.lbVoice = (id, kind, text) => { const w = waits[id]; if (w) { delete waits[id]; w({ kind, text }); } };
+  return {
+    fake: () => Array.isArray(window.LB_FAKE_VOICE),
+    canListen() { return this.fake() || !!(NATIVE && NATIVE.listen) || !!SR; },
+    listen(prompt) {
+      if (this.fake()) { const a = window.LB_FAKE_VOICE.shift(); return Promise.resolve(a ? { kind: 'heard', text: a } : { kind: 'none', text: '' }); }
+      if (NATIVE && NATIVE.listen) { const id = seq++; const p = new Promise(r => { waits[id] = r; }); NATIVE.listen(id, prompt || ''); return p; }
+      if (!SR) return Promise.resolve({ kind: 'unavailable', text: '' });
+      return new Promise(res => {
+        let got = '', done = false; const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = false; rec.maxAlternatives = 1;
+        rec.onresult = ev => { got = ev.results[0][0].transcript; };
+        rec.onerror = ev => { if (!done) { done = true; res({ kind: ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'unavailable' : 'none', text: '' }); } };
+        rec.onend = () => { if (!done) { done = true; res(got ? { kind: 'heard', text: got } : { kind: 'none', text: '' }); } };
+        try { rec.start(); } catch (e) { done = true; res({ kind: 'unavailable', text: '' }); }
+      });
+    }
+  };
+})();
+
+// ---------------------------------------------------------------- Bruecke: Dateien, Kopieren, Erinnerungen
+// Datei waehlen: nativ LbAndroid.pickFile(mime) -> window.lbFileReady(), im
+// Browser ueber das versteckte <input type=file>. Liefert {name, mime, b64}.
+let fileWaiter = null;
+window.lbFileReady = () => {
+  if (!fileWaiter || !NATIVE) return;
+  const w = fileWaiter; fileWaiter = null;
+  w({ name: NATIVE.takePickedName(), mime: NATIVE.takePickedMime(), b64: NATIVE.takePickedFile() });
+};
+function pickFile(accept) {
+  return new Promise(res => {
+    if (NATIVE && NATIVE.pickFile) { fileWaiter = res; NATIVE.pickFile(accept); return; }
+    const inp = $('file-in'); inp.value = ''; inp.accept = accept;
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { const s = String(rd.result); res({ name: f.name, mime: f.type, b64: s.slice(s.indexOf(',') + 1) }); };
+      rd.readAsDataURL(f);
+    };
+    inp.click();
+  });
+}
+function b64ToText(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder('utf-8').decode(u); }
+let saveWaiter = null;
+window.lbFileSaved = ok => { if (saveWaiter) { const w = saveWaiter; saveWaiter = null; w(!!ok); } };
+function saveFile(name, text) {
+  return new Promise(res => {
+    if (NATIVE && NATIVE.saveFile) { saveWaiter = res; NATIVE.saveFile(name, text); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    res(true);
+  });
+}
+function copyToClipboard(text) {
+  if (NATIVE && NATIVE.copyText) { NATIVE.copyText(text); return true; }
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(text).catch(() => {}); ok = true; }
+  return ok;
+}
+function hm(t) { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? [+m[1], +m[2]] : [7, 0]; }
+function applyReminders() {
+  if (!NATIVE || !NATIVE.setReminders) return;
+  const a = db.cfg.remM, b = db.cfg.remE, [mh, mm] = hm(a.time), [eh, em] = hm(b.time);
+  try { NATIVE.setReminders(!!a.on, mh, mm, !!b.on, eh, em); } catch (e) {}
+}
+function notifyAllowed() { try { return !NATIVE || !NATIVE.notificationsAllowed || NATIVE.notificationsAllowed(); } catch (e) { return true; } }
+// Tipp auf eine Erinnerung: die App oeffnet direkt die passende Runde.
+window.lbLaunch = () => {
+  if (!NATIVE || !NATIVE.takeLaunchRound) return;
+  const r = NATIVE.takeLaunchRound();
+  if (r === 'm' || r === 'e') go('#/r/' + r + '/' + today());
+};
+
+// ---------------------------------------------------------------- Auswertung, Export (reine Funktionen)
+function fieldsOf(r, mode) { return MODES[mode][r]; }
+function progressOf(r, rd, day) {
+  const fs = fieldsOf(r, rd.mode).filter(k => !OPTIONAL[k]);
+  const n = fs.filter(k => filled(rd.data[k])).length;
+  return { n, of: fs.length };
+}
+function countItems(list) { return (list || []).filter(it => it && filled(it.t)).length; }
+function scoreLine(rd, keys) { return keys.filter(k => typeof rd.data[k] === 'number').map(k => FIELDS[k].short + ' ' + rd.data[k] + '/10'); }
+function itemTexts(list, why) { return (list || []).filter(it => it && filled(it.t)).map(it => it.t.trim() + (why && filled(it.why) ? ' (' + it.why.trim() + ')' : '')); }
+function exportText(date, store, withText) {
+  store = store || db;
+  const day = store.days[date] || {}, L = ['LICHTBLICK ' + date];
+  const m = day.m, e = day.e;
+  if (m && filled(m.data)) {
+    const parts = scoreLine(m, ['mood', 'energy']);
+    parts.push('Dankbar ' + countItems(m.data.grat));
+    if (filled(m.data.prio)) parts.push('Prioritäten ' + (m.data.prio || []).filter(filled).length);
+    L.push('Morgen (' + MODES[m.mode].name + (m.done ? '' : ', unvollständig') + '): ' + parts.join(', '));
+  } else L.push('Morgen: –');
+  if (e && filled(e.data)) {
+    const parts = scoreLine(e, ['eMood'].concat(HP_KEYS));
+    parts.push('Lichtblicke ' + countItems(e.data.good));
+    L.push('Abend (' + MODES[e.mode].name + (e.done ? '' : ', unvollständig') + '): ' + parts.join(', '));
+  } else L.push('Abend: –');
+  L.push('Foto: ' + (day.photo ? 'ja' : 'nein'));
+  // Maschinenlesbar fuer den Health-OS-Debrief: nur Zahlen und Ja/Nein, nie Freitext.
+  const J = { datum: date, lb_morgen: !!(m && m.done), lb_abend: !!(e && e.done) };
+  const num = (rd, k, name) => { if (rd && typeof rd.data[k] === 'number') J[name] = rd.data[k]; };
+  if (m && filled(m.data)) { J.lb_modus_m = m.mode; num(m, 'mood', 'lb_stimmung_m'); num(m, 'energy', 'lb_energie_m'); J.lb_dankbar_n = countItems(m.data.grat); }
+  if (e && filled(e.data)) {
+    J.lb_modus_a = e.mode; num(e, 'eMood', 'lb_stimmung_a'); num(e, 'eEnergy', 'lb_energie_a'); num(e, 'eClar', 'lb_klarheit');
+    num(e, 'hpNec', 'lb_notwendigkeit'); num(e, 'hpProd', 'lb_produktivitaet'); num(e, 'hpInfl', 'lb_einfluss'); num(e, 'hpCour', 'lb_mut');
+    J.lb_lichtblicke_n = countItems(e.data.good);
+  }
+  J.lb_foto = !!day.photo;
+  const jsonBlock = ['LICHTBLICK-JSON-START', JSON.stringify(J), 'LICHTBLICK-JSON-ENDE'];
+  if (withText) {
+    if (m) {
+      const g = itemTexts(m.data.grat, false); if (g.length) L.push('Dankbar für: ' + g.join('; '));
+      const p = (m.data.prio || []).filter(filled); if (p.length) L.push('Prioritäten: ' + p.join('; '));
+    }
+    if (e) {
+      const g = itemTexts(e.data.good, true); if (g.length) L.push('Lichtblicke: ' + g.join('; '));
+      ['learned', 'better', 'tomorrow'].forEach(k => { if (filled(e.data[k])) L.push(FIELDS[k].label.replace(/\?$/, '') + ': ' + e.data[k].trim()); });
+    }
+  }
+  return L.concat(jsonBlock).join('\n');
+}
+function daysWritten(from, to, store) {
+  store = store || db; let n = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) { const x = store.days[d]; if (x && ((x.m && filled(x.m.data.grat)) || (x.e && filled(x.e.data)) || (x.m && x.m.done))) n++; }
+  return n;
+}
+function wroteOn(d) { const x = db.days[d]; return { m: !!(x && x.m && (x.m.done || filled(x.m.data.grat))), e: !!(x && x.e && (x.e.done || filled(x.e.data.good))) }; }
+function avg(a) { return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; }
+function fmt1(x) { return x == null ? '–' : (Math.round(x * 10) / 10).toString().replace('.', ','); }
+function dayText(day) {
+  const out = [];
+  (function walk(v) { if (typeof v === 'string') out.push(v); else if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (k !== 'p') walk(v[k]); }); })([day.m && day.m.data, day.e && day.e.data]);
+  return out.join(' \n ');
+}
+function topWords(from, to, n) {
+  const c = {};
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const x = db.days[d]; if (!x) continue;
+    const texts = [];
+    if (x.m) (x.m.data.grat || []).forEach(it => it && texts.push(it.t || ''));
+    if (x.e) (x.e.data.good || []).forEach(it => it && texts.push(it.t || ''));
+    texts.forEach(t => { const seen = new Set(); String(t).toLowerCase().replace(/[^a-zäöüß ]+/g, ' ').split(/\s+/).forEach(w => { if (w.length > 3 && !STOP.has(w) && !seen.has(w)) { seen.add(w); c[w] = (c[w] || 0) + 1; } }); });
+  }
+  return Object.keys(c).filter(w => c[w] > 1).sort((a, b) => c[b] - c[a] || a.localeCompare(b)).slice(0, n).map(w => [w, c[w]]);
+}
+function makeBackup(store, photos) { return { app: 'lichtblick', version: VERSION, created: new Date().toISOString(), data: store, photos: photos || {} }; }
+function parseBackup(text) {
+  const j = JSON.parse(text);
+  if (!j || j.app !== 'lichtblick' || !j.data || typeof j.data.days !== 'object') throw new Error('keine Sicherung');
+  return { data: normalize(j.data), photos: j.photos && typeof j.photos === 'object' ? j.photos : {} };
+}
+
+// ---------------------------------------------------------------- Router
+// Hash-Routen, damit Zurueck-Taste/-Geste im WebView (goBack) funktioniert.
+function go(h) { if (location.hash === h) render(); else location.hash = h; }
+function back() { if (history.length > 1) history.back(); else go('#/'); }
+window.addEventListener('hashchange', render);
+$('back').onclick = back;
+document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => go(b.dataset.tab); });
+let lastRoute = '';
+function render() {
+  const h = location.hash || '#/', p = h.slice(2).split('/');
+  closeModal(); const view = $('view');
+  const keepScroll = lastRoute === h; const y = window.scrollY; lastRoute = h;
+  const tab = { '': '#/', hist: '#/hist', stats: '#/stats', ex: '#/ex', set: '#/set' }[p[0]];
+  const top = p.length === 1 && tab;
+  $('back').hidden = !!top;
+  $('tabs').hidden = p[0] === 'r' || p[0] === 'week';
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.body.classList.toggle('dusk-mode', p[0] === 'r' && p[1] === 'e');
+  try {
+    if (p[0] === 'r' && (p[1] === 'm' || p[1] === 'e')) viewRound(view, p[1], p[2] || today());
+    else if (p[0] === 'day') viewDay(view, p[1]);
+    else if (p[0] === 'week') viewWeek(view, p[1] || weekKey(today()));
+    else if (p[0] === 'hist') viewHist(view);
+    else if (p[0] === 'stats') viewStats(view);
+    else if (p[0] === 'ex' && p[1] === 'new') { const x = { id: uid(), type: p[2], date: today(), data: {} }; if (EXERCISES[x.type]) { db.ex.unshift(x); save(); history.replaceState(null, '', '#/ex/' + x.id); } viewExercise(view, x.id); }
+    else if (p[0] === 'ex' && p[1]) viewExercise(view, p[1]);
+    else if (p[0] === 'ex') viewExercises(view);
+    else if (p[0] === 'set') viewSettings(view);
+    else if (p[0] === 'about') viewAbout(view);
+    else viewHome(view);
+  } catch (e) { view.innerHTML = '<div class="card bad">Fehler: ' + esc(e.message) + '</div>'; console.error(e); }
+  window.scrollTo(0, keepScroll ? y : 0);
+}
+function setTitle(t) { $('title').textContent = t; }
+
+// ---------------------------------------------------------------- Ansicht: Heute
+const modeSel = {};   // Auswahl auf der Startseite, bevor eine Runde begonnen ist
+function modeChips(cur, attr) {
+  return '<div class="chips modes">' + MODE_KEYS.map(k => '<button class="chip' + (k === cur ? ' on' : '') + '" ' + attr + '="' + k + '">' + MODES[k].name + ' <small>' + MODES[k].mins + '</small></button>').join('') + '</div>';
+}
+function roundCard(r, date) {
+  const rd = round(date, r), isM = r === 'm';
+  const mode = rd ? rd.mode : (modeSel[r] || modeFor(date));
+  let status, btn;
+  if (rd && rd.done) { status = '✓ Erledigt' + (rd.at ? ' um ' + rd.at : '') + ' · ' + MODES[rd.mode].name; btn = 'Ansehen oder ergänzen'; }
+  else if (rd && filled(rd.data)) { const p = progressOf(r, rd); status = p.n + ' von ' + p.of + ' beantwortet'; btn = 'Weiter'; }
+  else { status = isM ? 'Dankbarkeit und Absicht für den Tag' : 'Lichtblicke und Rückschau'; btn = 'Starten'; }
+  return '<div class="card ' + (isM ? 'sun' : 'dusk') + '"><h2 class="' + (isM ? 'sunc' : 'duskc') + '">' + (isM ? '☀ Morgen' : '☾ Abend') + '</h2>' +
+    '<div class="small muted" style="margin-bottom:8px">' + esc(status) + '</div>' +
+    (rd && rd.done ? '' : modeChips(mode, 'data-ms-' + r)) +
+    '<button class="primary block' + (isM ? '' : ' dusk') + '" data-start="' + r + '">' + btn + '</button></div>';
+}
+function viewHome(v) {
+  setTitle('Lichtblick');
+  const t = today(), hr = new Date().getHours();
+  const hello = hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend';
+  const q = QUOTES[dayNum(t) % QUOTES.length];
+  let h = '';
+  if (!saveOk) h += '<div class="card" style="border-color:var(--bad)"><b class="bad">Speichern klappt gerade nicht.</b><div class="small">Bitte unter „Mehr“ eine Sicherung anlegen.</div></div>';
+  h += '<div class="hello">' + hello + '</div><div class="date">' + esc(dNice(t)) + '</div>';
+  const cards = [roundCard('m', t), roundCard('e', t)];
+  if (hr >= 14) cards.reverse();
+  h += cards.join('');
+  // Wochenrueckblick
+  const wk = weekKey(t), wdIdx = (db.cfg.weekDay + 6) % 7;
+  if (monIdx(t) >= wdIdx && !(db.weeks[wk] && db.weeks[wk].done))
+    h += '<button class="go" data-go="#/week/' + wk + '"><b>🗓 Wochenrückblick</b><span>Fünf Minuten: Höhepunkt, Menschen, Energie, Fokus für nächste Woche</span></button>';
+  else {
+    const pw = addDays(wk, -7);
+    if (monIdx(t) <= 1 && !(db.weeks[pw] && db.weeks[pw].done) && daysWritten(pw, addDays(pw, 6)) >= 2)
+      h += '<button class="go" data-go="#/week/' + pw + '"><b>🗓 Wochenrückblick nachholen</b><span>Für die Woche ab ' + dShort(pw) + '</span></button>';
+  }
+  // Woche
+  let dots = '', n = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(wk, i), w = wroteOn(d); if (w.m || w.e) n++;
+    dots += '<div><div class="d">' + WD[dow(d)] + '</div><div class="dot' + (d === t ? ' today' : '') + '"><i class="' + (w.m ? 'm' : '') + '"></i><i class="' + (w.e ? 'e' : '') + '"></i></div></div>';
+  }
+  const four = daysWritten(addDays(wk, -28), addDays(wk, -1));
+  h += '<div class="card"><h2>Diese Woche</h2><div class="week">' + dots + '</div><div class="small muted" style="margin-top:8px">' +
+    n + (n === 1 ? ' Tag' : ' Tage') + ' mit Einträgen' + (four ? ' · in den vier Wochen davor im Schnitt ' + fmt1(four / 4) + ' pro Woche' : '') + '. Verpasste Tage sind kein Problem, jeder Eintrag zählt.</div></div>';
+  // Zitat
+  h += '<div class="card quote"><div class="q">' + esc(q.t) + '</div><div class="a">' + esc(q.a) + '</div></div>';
+  // An diesem Tag
+  h += '<div id="otd"></div>';
+  // Dankesbrief-Anstoss
+  const lastLetter = db.ex.filter(x => x.type === 'letter').map(x => x.date).sort().pop();
+  if (Object.keys(db.days).length >= 7 && (!lastLetter || dayNum(t) - dayNum(lastLetter) > 30))
+    h += '<button class="go" data-go="#/ex/new/letter"><b>✉ Idee für diesen Monat: ein Dankesbrief</b><span>Einem Menschen konkret danken, am besten vorlesen</span></button>';
+  v.innerHTML = h;
+  v.onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    for (const r of ['m', 'e']) {
+      const ms = b.getAttribute('data-ms-' + r);
+      if (ms) { const rd = round(t, r); if (rd) { rd.mode = ms; save(); } else modeSel[r] = ms; render(); return; }
+    }
+    if (b.dataset.start) { const r = b.dataset.start; if (!round(t, r)) { ensureRound(t, r, modeSel[r] || modeFor(t)); save(); } go('#/r/' + r + '/' + t); }
+    else if (b.dataset.go) go(b.dataset.go);
+  };
+  renderOnThisDay(t);
+}
+function renderOnThisDay(t) {
+  const el = $('otd'); if (!el) return;
+  const offs = [[7, 'Vor einer Woche'], [30, 'Vor einem Monat'], [91, 'Vor drei Monaten'], [365, 'Vor einem Jahr']];
+  const hits = offs.map(([n, l]) => { const d = addDays(t, -n), x = db.days[d]; if (!x) return null;
+    const items = itemTexts(x.e && x.e.data.good).concat(itemTexts(x.m && x.m.data.grat));
+    return items.length || x.photo ? { d, l, item: items[hash(d) % Math.max(1, items.length)], photo: x.photo } : null; }).filter(Boolean);
+  if (!hits.length) return;
+  el.innerHTML = '<div class="card"><h2>An diesem Tag</h2>' + hits.map(x => '<div class="item tap" data-day="' + x.d + '"><div class="grow"><div class="small muted">' + x.l + ' · ' + dShort(x.d) + '</div>' +
+    (x.item ? '<div>' + esc(short(x.item, 120)) + '</div>' : '') + (x.photo ? '<img class="photo" data-ph="' + x.d + '" alt="">' : '') + '</div></div>').join('') + '</div>';
+  el.querySelectorAll('[data-day]').forEach(n => { n.onclick = () => go('#/day/' + n.dataset.day); });
+  el.querySelectorAll('img[data-ph]').forEach(img => Photos.get(img.dataset.ph).then(u => { if (u) img.src = u; else img.remove(); }));
+}
+
+// ---------------------------------------------------------------- Ansicht: Runde (Formular)
+function micBtn(path, label) { return Voice.canListen() ? '<button class="mic" data-mic="' + path + '" data-ml="' + esc(label || '') + '" aria-label="Diktieren">🎤</button>' : ''; }
+function inp(path, val, ph, label, area) {
+  return '<div class="fw">' + (area ? '<textarea data-k="' + path + '" placeholder="' + esc(ph || '') + '">' + esc(val || '') + '</textarea>'
+    : '<input type="text" data-k="' + path + '" maxlength="400" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '">') + micBtn(path, label) + '</div>';
+}
+function head(f) { return '<label class="f">' + esc(f.label) + '</label>' + (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : ''); }
+function scoreRow(k, val) {
+  const f = FIELDS[k];
+  let b = ''; for (let i = 1; i <= 10; i++) b += '<button data-score="' + k + '" data-v="' + i + '"' + (val === i ? ' class="on"' : '') + '>' + i + '</button>';
+  return '<div class="sc-row"><div class="sc-l"><b>' + esc(f.short) + '</b> <span>· ' + esc(f.label) + '</span></div><div class="sc">' + b + '</div></div>';
+}
+function fieldHtml(k, d, date, r, ui) {
+  const f = FIELDS[k], v = d[k];
+  switch (f.t) {
+    case 'text': return head(f) + inp(k, v, f.ph, f.label);
+    case 'list': return head(f) + Array.from({ length: f.n }, (_, i) => inp(k + '.' + i, (v || [])[i], f.ph[i] || '…', f.label)).join('');
+    case 'grat': return head(f) + [0, 1, 2].map(i => {
+      const it = (v || [])[i] || {}, openWhy = i === 0 || filled(it.why) || ui['why' + i];
+      return '<div class="sub"><div class="prompt"><span>💡 ' + esc(GRAT_PROMPTS[it.p] || '') + '</span><button data-reprompt="' + i + '" aria-label="Andere Leitfrage">↻</button></div>' +
+        inp('grat.' + i + '.t', it.t, i === 2 ? 'Oder etwas ganz anderes' : '…', GRAT_PROMPTS[it.p]) +
+        '<div class="sim" data-sim="grat.' + i + '.t"></div>' +
+        (openWhy ? '<div class="why">' + inp('grat.' + i + '.why', it.why, i === 0 ? 'Warum genau? Was fehlte ohne?' : 'Warum?', 'Warum genau?') + '</div>'
+          : '<button class="link" data-openwhy="' + i + '">+ Warum? (vertiefen)</button>') + '</div>';
+    }).join('');
+    case 'good': return head(f) + [0, 1, 2].map(i => {
+      const it = (v || [])[i] || {};
+      return '<div class="sub"><div class="n">' + (i + 1) + '. Lichtblick</div>' + inp('good.' + i + '.t', it.t, i === 0 ? 'Was war heute gut?' : '…', 'Was war heute gut?') +
+        '<div class="sim" data-sim="good.' + i + '.t"></div>' +
+        '<div class="why">' + inp('good.' + i + '.why', it.why, 'Wie kam es dazu? Dein Anteil?', 'Wie kam es dazu?') + '</div></div>';
+    }).join('');
+    case 'aff': {
+      const sugg = [0, 1, 2].map(i => AFFIRMATIONS[(dayNum(date) * 3 + i) % AFFIRMATIONS.length]);
+      const mine = []; Object.keys(db.days).sort().reverse().some(dd => { const a = db.days[dd].m && db.days[dd].m.data.aff; if (dd !== date && filled(a) && mine.indexOf(a.trim()) < 0) mine.push(a.trim()); return mine.length >= 2; });
+      return head(f) + inp('aff', v, 'Ich bin …', 'Ich bin') + '<div class="chips" style="margin-top:8px">' +
+        mine.concat(sugg).map(s => '<button class="chip" data-aff="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>';
+    }
+    case 'feel': {
+      const sel = Array.isArray(v) ? v : [];
+      return head(f) + '<div class="chips">' + FEELINGS.map(w => '<button class="chip' + (sel.indexOf(w) >= 0 ? ' on' : '') + '" data-feel="' + w + '">' + w + '</button>').join('') + '</div>';
+    }
+    case 'woop': {
+      const w = v || {};
+      return head(f) +
+        '<div class="small muted" style="margin:6px 0 3px">Wunsch: Was willst du heute erreichen?</div>' + inp('woop.w', w.w, '…', 'Wunsch') +
+        '<div class="small muted" style="margin:8px 0 3px">Ergebnis: Wie ist es, wenn es klappt?</div>' + inp('woop.o', w.o, '…', 'Bestes Ergebnis') +
+        '<div class="small muted" style="margin:8px 0 3px">Hindernis: Was in dir könnte dich bremsen?</div>' + inp('woop.ob', w.ob, 'Müdigkeit, Ablenkung, Aufschieben …', 'Inneres Hindernis') +
+        '<div class="small muted" style="margin:8px 0 3px">Plan: Wenn das Hindernis kommt, dann …</div>' + inp('woop.plan', w.plan, 'Wenn …, dann …', 'Plan');
+    }
+    case 'photo': return head(f) + '<div id="ph-box"><div class="small muted">Lädt …</div></div>';
+    case 'free': return (filled(v) || ui.free) ? head(f) + inp('free', v, '…', 'Kopf frei', true)
+      : '<button class="link" data-openfree="1">+ Kopf frei (optional): alles aufschreiben, was raus will</button>';
+  }
+  return '';
+}
+function viewRound(v, r, date) {
+  const isM = r === 'm';
+  const rd = ensureRound(date, r, date === today() ? modeSel[r] : null); save();
+  const ui = viewRound.ui && viewRound.ui.key === r + date ? viewRound.ui : (viewRound.ui = { key: r + date });
+  setTitle((isM ? '☀ Morgen' : '☾ Abend') + (date === today() ? '' : ' · ' + dLong(date)));
+  const fs = fieldsOf(r, rd.mode), d = rd.data;
+  let h = '<div class="card" style="padding-bottom:10px">' + modeChips(rd.mode, 'data-mode') + '<div class="prog"><i id="prog" style="width:0"></i></div><div class="small muted" id="progt"></div></div>';
+  // Aufeinanderfolgende Skalen in eine Karte
+  for (let i = 0; i < fs.length; i++) {
+    const k = fs[i];
+    if (FIELDS[k].t === 'score') {
+      const run = []; while (i < fs.length && FIELDS[fs[i]].t === 'score') run.push(fs[i++]); i--;
+      const hp = run.indexOf('hpNec') >= 0;
+      h += '<div class="card"><label class="f">' + (hp ? 'Die sechs Gewohnheiten' : isM ? 'Kurz einschätzen' : 'Wie war der Tag?') + '</label>' +
+        (hp ? '<div class="hint">Ehrlich bewerten, 1 bis 10. Es geht um Trends über Wochen, nicht um einen guten Tageswert.</div>' : '') +
+        run.map(sk => scoreRow(sk, d[sk])).join('') + '</div>';
+    } else h += '<div class="card" data-field="' + k + '">' + fieldHtml(k, d, date, r, ui) + '</div>';
+  }
+  h += '<button class="primary block' + (isM ? '' : ' dusk') + '" id="done">' + (rd.done ? 'Speichern und zurück' : 'Fertig') + '</button>' +
+    '<div class="foot">Alles wird sofort gespeichert. Du kannst jederzeit aufhören und später weitermachen.</div>';
+  v.innerHTML = h;
+  const upd = () => { const p = progressOf(r, rd); $('prog').style.width = Math.round(p.n / Math.max(1, p.of) * 100) + '%'; $('progt').textContent = p.n + ' von ' + p.of + ' beantwortet · ' + MODES[rd.mode].mins; };
+  upd();
+  if (fs.indexOf('photo') >= 0) renderPhotoBox(date);
+  const rerender = () => { const y = window.scrollY; viewRound(v, r, date); window.scrollTo(0, y); };
+  v.oninput = ev => {
+    const k = ev.target.dataset.k; if (!k) return;
+    setPath(d, k, ev.target.value); save(); upd();
+  };
+  v.onchange = ev => {
+    const k = ev.target.dataset.k; if (!k) return;
+    const s = v.querySelector('[data-sim="' + k + '"]');
+    if (s) { const hit = similarRecent(ev.target.value, date); s.textContent = hit ? 'Ähnlich am ' + dShort(hit.date) + ': „' + short(hit.text, 50) + '“. Was war heute konkret anders daran?' : ''; }
+  };
+  v.onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.mode) { rd.mode = b.dataset.mode; save(); rerender(); }
+    else if (b.dataset.score) { const k = b.dataset.score, n = +b.dataset.v; d[k] = d[k] === n ? undefined : n; if (d[k] === undefined) delete d[k]; save();
+      b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.v === d[k])); upd(); }
+    else if (b.dataset.reprompt) { const i = +b.dataset.reprompt; const used = d.grat.map(g => g.p); d.grat[i].p = nextPrompt(date, i + 10 + Math.random(), db, used); save(); rerender(); }
+    else if (b.dataset.openwhy) { ui['why' + b.dataset.openwhy] = 1; rerender(); const el = v.querySelector('[data-k="grat.' + b.dataset.openwhy + '.why"]'); if (el) el.focus(); }
+    else if (b.dataset.openfree) { ui.free = 1; rerender(); const el = v.querySelector('[data-k="free"]'); if (el) el.focus(); }
+    else if (b.dataset.aff) { d.aff = b.dataset.aff; save(); const el = v.querySelector('[data-k="aff"]'); if (el) el.value = d.aff; upd(); }
+    else if (b.dataset.feel) { const w = b.dataset.feel; let a = Array.isArray(d.feel) ? d.feel : []; a = a.indexOf(w) >= 0 ? a.filter(x => x !== w) : a.concat(w).slice(-3); d.feel = a; save();
+      b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', a.indexOf(x.dataset.feel) >= 0)); upd(); }
+    else if (b.dataset.mic) {
+      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
+      Voice.listen(b.dataset.ml).then(res => {
+        b.textContent = '🎤'; b.disabled = false;
+        if (res.kind === 'unavailable') { toast('Spracheingabe ist auf diesem Gerät nicht verfügbar.'); return; }
+        if (res.kind !== 'heard') return;
+        const nv = appendText(getPath(d, k), res.text); setPath(d, k, nv); save(); upd();
+        const el = v.querySelector('[data-k="' + k + '"]'); if (el) { el.value = nv; el.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+    }
+    else if (b.id === 'done') finishRound(r, date);
+  };
+}
+function renderPhotoBox(date) {
+  const box = $('ph-box'); if (!box) return;
+  Photos.get(date).then(u => {
+    if (!box.isConnected) return;   // Ansicht wurde inzwischen neu aufgebaut
+    box.innerHTML = u ? '<img class="photo" src="' + u + '" alt="Foto des Tages"><div class="btns"><button data-ph="pick">Anderes Foto</button><button class="danger" data-ph="del">Entfernen</button></div>'
+      : '<button class="block" data-ph="pick">📷 Foto aus der Galerie wählen</button>';
+    box.querySelector('[data-ph="pick"]').onclick = () => pickPhoto(date);
+    const del = box.querySelector('[data-ph="del"]');
+    if (del) del.onclick =() => confirmDialog('Foto entfernen?', 'Das Foto dieses Tages wird gelöscht.', 'Entfernen', () => { Photos.del(date).then(() => { db.days[date].photo = false; save(); renderPhotoBox(date); }); });
+  });
+}
+function pickPhoto(date) {
+  pickFile('image/*').then(f => {
+    if (!f || !f.b64) return;
+    const mime = /^image\//.test(f.mime) ? f.mime : 'image/jpeg';
+    toast('Foto wird verkleinert …');
+    shrinkImage('data:' + mime + ';base64,' + f.b64, 1200).then(u => Photos.put(date, u)).then(() => {
+      (db.days[date] || (db.days[date] = {})).photo = true; save(); renderPhotoBox(date); toast('Foto gespeichert');
+    }).catch(() => toast('Das Bild ließ sich nicht lesen.'));
+  });
+}
+function finishRound(r, date) {
+  const rd = round(date, r), first = !rd.done;
+  rd.done = true; if (!rd.at) rd.at = date === today() ? nowHM() : ''; save();
+  if (!first) { back(); return; }
+  const isM = r === 'm', n = countItems(rd.data[isM ? 'grat' : 'good']);
+  const msg = isM ? (n ? n + (n === 1 ? ' Grund' : ' Gründe') + ' zur Dankbarkeit, und eine Absicht für den Tag.' : 'Der Tag hat eine Richtung.') : (n ? n + (n === 1 ? ' Lichtblick' : ' Lichtblicke') + ' festgehalten.' : 'Der Tag ist abgeschlossen.');
+  const tail = isM ? 'Ein guter Start. Heute Abend schaust du, was davon wahr geworden ist.' : 'Gute Nacht. Wer den Tag mit dem Guten beschließt, schläft oft ruhiger ein.';
+  openModal('<h3>' + (isM ? '☀ Schön.' : '☾ Schön.') + '</h3><div>' + esc(msg) + '</div><div class="small muted" style="margin-top:6px">' + esc(tail) + '</div>' +
+    (db.cfg.exportOn && !isM ? '<button class="block" id="f-exp">Für Health-OS kopieren</button>' : '') +
+    '<div class="btns"><button class="primary' + (isM ? '' : ' dusk') + '" id="f-ok">Zur Übersicht</button></div>', m => {
+    m.querySelector('#f-ok').onclick = () => { closeModal(); go('#/'); };
+    const ex = m.querySelector('#f-exp'); if (ex) ex.onclick = () => showExport(date);
+  });
+}
+
+// ---------------------------------------------------------------- Ansicht: Tag
+function fieldView(k, d) {
+  const f = FIELDS[k], v = d[k]; if (!filled(v) || f.t === 'score' || f.t === 'photo') return '';
+  let body;
+  if (f.t === 'grat' || f.t === 'good') body = '<ol>' + v.filter(it => it && filled(it.t)).map(it => '<li>' + esc(it.t) + (filled(it.why) ? '<i>' + esc(it.why) + '</i>' : '') + '</li>').join('') + '</ol>';
+  else if (f.t === 'list') body = '<ol>' + v.filter(filled).map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>';
+  else if (f.t === 'feel') body = '<div class="v">' + esc(v.join(', ')) + '</div>';
+  else if (f.t === 'woop') body = '<div class="v">' + [['w', 'Wunsch'], ['o', 'Ergebnis'], ['ob', 'Hindernis'], ['plan', 'Plan']].filter(([x]) => filled(v[x])).map(([x, l]) => l + ': ' + esc(v[x])).join('\n') + '</div>';
+  else body = '<div class="v">' + esc(v) + '</div>';
+  return '<div class="kv"><div class="k">' + esc(f.label) + '</div>' + body + '</div>';
+}
+function roundView(r, rd) {
+  const fs = fieldsOf(r, rd.mode);
+  const sc = fs.filter(k => FIELDS[k].t === 'score' && typeof rd.data[k] === 'number').map(k => FIELDS[k].short + ' ' + rd.data[k]).join(' · ');
+  return (sc ? '<div class="small muted">' + esc(sc) + '</div>' : '') + fs.map(k => fieldView(k, rd.data)).join('') ||
+    '<div class="small muted">Noch nichts eingetragen.</div>';
+}
+function viewDay(v, date) {
+  setTitle(dLong(date));
+  const day = db.days[date] || {};
+  let h = '';
+  [['m', '☀ Morgen', 'sun'], ['e', '☾ Abend', 'dusk']].forEach(([r, l, c]) => {
+    const rd = day[r];
+    h += '<div class="card ' + c + '"><div class="row"><h2 class="grow ' + c + 'c" style="margin:0">' + l + (rd ? ' · ' + MODES[rd.mode].name + (rd.at ? ' · ' + rd.at : '') : '') + '</h2>' +
+      '<button class="small" data-go="#/r/' + r + '/' + date + '">' + (rd ? 'Bearbeiten' : 'Nachtragen') + '</button></div>' +
+      (rd ? '<div style="margin-top:6px">' + roundView(r, rd) + '</div>' : '') + '</div>';
+  });
+  if (day.photo) h += '<div class="card"><h2>Foto des Tages</h2><img class="photo" id="dphoto" alt=""></div>';
+  if (db.cfg.exportOn) h += '<button class="block" id="d-exp">Für Health-OS kopieren</button>';
+  if (db.days[date]) h += '<button class="block ghost danger" id="d-del">Tag löschen</button>';
+  v.innerHTML = h;
+  if (day.photo) Photos.get(date).then(u => { if (u && $('dphoto')) $('dphoto').src = u; });
+  v.onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.go) go(b.dataset.go);
+    else if (b.id === 'd-exp') showExport(date);
+    else if (b.id === 'd-del') confirmDialog('Diesen Tag löschen?', 'Morgen, Abend und Foto vom ' + dLong(date) + '. Das lässt sich nicht rückgängig machen.', 'Löschen', () => {
+      delete db.days[date]; save(); Photos.del(date); back();
+    });
+  };
+}
+
+// ---------------------------------------------------------------- Ansicht: Woche
+function viewWeek(v, wk) {
+  setTitle('Wochenrückblick');
+  const w = db.weeks[wk] || (db.weeks[wk] = { data: {}, done: false, at: '' });
+  const end = addDays(wk, 6);
+  const mo = [], ev = [], hp = {};
+  for (let d = wk; d <= end; d = addDays(d, 1)) {
+    const x = db.days[d]; if (!x) continue;
+    if (x.m && typeof x.m.data.mood === 'number') mo.push(x.m.data.mood);
+    if (x.e && typeof x.e.data.eMood === 'number') ev.push(x.e.data.eMood);
+    if (x.e) HP_KEYS.forEach(k => { if (typeof x.e.data[k] === 'number') (hp[k] = hp[k] || []).push(x.e.data[k]); });
+  }
+  const lights = [];
+  for (let d = wk; d <= end; d = addDays(d, 1)) { const x = db.days[d]; if (x && x.e) itemTexts(x.e.data.good).forEach(t => lights.push(t)); }
+  let h = '<div class="card"><h2>' + dShort(wk) + ' bis ' + dShort(end) + '</h2><div>' + daysWritten(wk, end) + ' von 7 Tagen geschrieben' +
+    (mo.length ? ' · Stimmung morgens Ø ' + fmt1(avg(mo)) : '') + (ev.length ? ' · abends Ø ' + fmt1(avg(ev)) : '') + '</div>' +
+    (Object.keys(hp).length ? '<div class="small muted" style="margin-top:4px">' + HP_KEYS.filter(k => hp[k]).map(k => FIELDS[k].short + ' ' + fmt1(avg(hp[k]))).join(' · ') + '</div>' : '') +
+    (lights.length ? '<div class="kv"><div class="k">Deine Lichtblicke dieser Woche</div><ol>' + lights.slice(0, 21).map(t => '<li>' + esc(t) + '</li>').join('') + '</ol></div>' : '') + '</div>';
+  WEEK_FIELDS.forEach(f => {
+    const val = w.data[f.k];
+    if (f.opt && !filled(val) && !viewWeek.openBps) { h += '<button class="link" id="w-bps">+ ' + esc(f.label) + '</button>'; return; }
+    h += '<div class="card">' + head(f) + inp(f.k, val, '…', f.label, f.t === 'area') + '</div>';
+  });
+  h += '<button class="primary block" id="w-done">' + (w.done ? 'Speichern und zurück' : 'Fertig') + '</button>';
+  v.innerHTML = h;
+  v.oninput = e2 => { const k = e2.target.dataset.k; if (k) { w.data[k] = e2.target.value; save(); } };
+  v.onchange = null;
+  v.onclick = e2 => {
+    const b = e2.target.closest('button'); if (!b) return;
+    if (b.id === 'w-bps') { viewWeek.openBps = true; viewWeek(v, wk); }
+    else if (b.id === 'w-done') { w.done = true; w.at = today(); save(); viewWeek.openBps = false; toast('Wochenrückblick gespeichert'); back(); }
+    else if (b.dataset.mic) {
+      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
+      Voice.listen(b.dataset.ml).then(res => { b.textContent = '🎤'; b.disabled = false; if (res.kind !== 'heard') { if (res.kind === 'unavailable') toast('Spracheingabe nicht verfügbar.'); return; }
+        w.data[k] = appendText(w.data[k], res.text); save(); const el = v.querySelector('[data-k="' + k + '"]'); if (el) el.value = w.data[k]; });
+    }
+  };
+}
+
+// ---------------------------------------------------------------- Ansicht: Verlauf
+let histMonth = null, histQuery = '';
+function viewHist(v) {
+  setTitle('Verlauf');
+  const t = today(); if (!histMonth) histMonth = t.slice(0, 7);
+  const first = histMonth + '-01', start = addDays(first, -monIdx(first));
+  let cal = '<div class="cal">' + ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => '<div class="h">' + x + '</div>').join('');
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i); if (i >= 35 && d.slice(0, 7) !== histMonth) break;
+    const w = wroteOn(d), x = db.days[d];
+    cal += '<button data-day="' + d + '" class="' + (d.slice(0, 7) !== histMonth ? 'out' : '') + (d === t ? ' today' : '') + (x && x.photo ? ' ph' : '') + '">' + (+d.slice(8)) +
+      '<div class="ds">' + (w.m ? '<i class="m"></i>' : '') + (w.e ? '<i class="e"></i>' : '') + '</div></button>';
+  }
+  cal += '</div>';
+  const [yy, mm] = histMonth.split('-').map(Number);
+  let h = '<input type="search" id="q" placeholder="Suchen, z. B. einen Namen oder Ort" value="' + esc(histQuery) + '"><div id="qres"></div>' +
+    '<div class="card"><div class="row" style="margin-bottom:8px"><button class="small" id="pm">‹</button><div class="grow" style="text-align:center;font-weight:600">' + MON[mm - 1] + ' ' + yy + '</div><button class="small" id="nm">›</button></div>' + cal +
+    '<div class="legend" style="margin-top:8px"><span><i style="background:var(--sun);height:7px;width:7px;border-radius:50%"></i>Morgen</span><span><i style="background:var(--dusk);height:7px;width:7px;border-radius:50%"></i>Abend</span><span><i style="background:var(--coral)"></i>Foto</span></div></div>' +
+    '<div id="mphotos"></div>';
+  v.innerHTML = h;
+  const shift = n => { const d = new Date(yy, mm - 1 + n, 1); histMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); viewHist(v); };
+  $('pm').onclick = () => shift(-1); $('nm').onclick = () => shift(1);
+  v.querySelectorAll('.cal [data-day]').forEach(b => { b.onclick = () => go('#/day/' + b.dataset.day); });
+  const runSearch = () => {
+    histQuery = $('q').value; const q = histQuery.trim().toLowerCase(), box = $('qres');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    const hits = Object.keys(db.days).sort().reverse().map(d => { const tx = dayText(db.days[d]); const i = tx.toLowerCase().indexOf(q); return i < 0 ? null : { d, snip: tx.slice(Math.max(0, i - 40), i + q.length + 60) }; }).filter(Boolean).slice(0, 40);
+    box.innerHTML = '<div class="card"><h2>' + hits.length + (hits.length === 40 ? '+' : '') + ' Treffer</h2>' + (hits.map(x => {
+      const s = esc(x.snip.replace(/\s+/g, ' ')), re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[&<>"']/g, c => esc(c)) + ')', 'ig');
+      return '<div class="item tap" data-day="' + x.d + '"><div class="grow"><div class="small muted">' + dLong(x.d) + '</div><div class="small">…' + s.replace(re, '<mark>$1</mark>') + '…</div></div></div>';
+    }).join('') || '<div class="small muted">Nichts gefunden.</div>') + '</div>';
+    box.querySelectorAll('[data-day]').forEach(n => { n.onclick = () => go('#/day/' + n.dataset.day); });
+  };
+  $('q').oninput = runSearch; if (histQuery) runSearch();
+  const phDays = Object.keys(db.days).filter(d => d.slice(0, 7) === histMonth && db.days[d].photo).sort();
+  if (phDays.length) {
+    $('mphotos').innerHTML = '<div class="card"><h2>Fotos im ' + MON[mm - 1] + '</h2><div class="thumbs">' + phDays.map(d => '<div data-day="' + d + '"><img data-ph="' + d + '" alt=""><span>' + dShort(d) + '</span></div>').join('') + '</div></div>';
+    $('mphotos').querySelectorAll('[data-day]').forEach(n => { n.onclick = () => go('#/day/' + n.dataset.day); });
+    $('mphotos').querySelectorAll('img[data-ph]').forEach(img => Photos.get(img.dataset.ph).then(u => { if (u) img.src = u; }));
+  }
+}
+
+// ---------------------------------------------------------------- Ansicht: Auswertung
+let statsRange = 30;
+function lineChart(series, from, n) {
+  const W = 320, H = 150, pl = 22, pr = 6, pt = 8, pb = 18;
+  const x = i => pl + (n <= 1 ? 0 : i * (W - pl - pr) / (n - 1)), y = val => pt + (10 - val) * (H - pt - pb) / 9;
+  let s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+  [1, 4, 7, 10].forEach(g => { s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#352D40" stroke-width="1"/><text x="2" y="' + (y(g) + 4) + '" fill="#A79EB1" font-size="10">' + g + '</text>'; });
+  s += '<text x="' + pl + '" y="' + (H - 4) + '" fill="#A79EB1" font-size="10">' + dShort(from) + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" fill="#A79EB1" font-size="10" text-anchor="end">' + dShort(addDays(from, n - 1)) + '</text>';
+  // Einzelwerte als blasse Punkte, darueber der gleitende 7-Tage-Schnitt als Linie.
+  series.forEach(se => {
+    se.vals.forEach((val, i) => { if (val != null) s += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(val).toFixed(1) + '" r="' + (n > 120 ? 1.4 : 2.2) + '" fill="' + se.c + '" opacity=".4"/>'; });
+    const pts = [];
+    se.vals.forEach((val, i) => { const win = se.vals.slice(Math.max(0, i - 6), i + 1).filter(v2 => v2 != null); if (win.length >= 2 && (val != null || win.length >= 3)) pts.push(x(i).toFixed(1) + ',' + y(avg(win)).toFixed(1)); });
+    if (pts.length > 1) s += '<polyline fill="none" stroke="' + se.c + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="' + pts.join(' ') + '"/>';
+  });
+  return s + '</svg><div class="legend">' + series.map(se => '<span><i style="background:' + se.c + '"></i>' + esc(se.l) + '</span>').join('') + '<span>Linie: Schnitt über 7 Tage</span></div>';
+}
+function viewStats(v) {
+  setTitle('Auswertung');
+  const t = today(), from = addDays(t, -(statsRange - 1)), days = [];
+  for (let d = from; d <= t; d = addDays(d, 1)) days.push(d);
+  const get = (r, k) => days.map(d => { const x = db.days[d], rd = x && x[r]; return rd && typeof rd.data[k] === 'number' ? rd.data[k] : null; });
+  const written = daysWritten(from, t);
+  let h = '<div class="chips" style="margin:6px 0 4px">' + [30, 90, 365].map(n => '<button class="chip' + (n === statsRange ? ' on' : '') + '" data-range="' + n + '">' + (n === 365 ? '1 Jahr' : n + ' Tage') + '</button>').join('') + '</div>';
+  h += '<div class="card"><h2>Geschrieben</h2><div class="big">' + written + ' <span class="small muted" style="font-weight:400">von ' + statsRange + ' Tagen</span></div>';
+  const wk = weekKey(t); let bars = '';
+  for (let i = 7; i >= 0; i--) { const s = addDays(wk, -7 * i), n = daysWritten(s, addDays(s, 6)); bars += '<div><i style="height:' + Math.round(n / 7 * 70) + 'px"></i>' + dShort(s).slice(0, 5) + '</div>'; }
+  h += '<div class="small muted" style="margin:10px 0 4px">Tage pro Woche (letzte 8 Wochen)</div><div class="bars">' + bars + '</div></div>';
+  const mm = get('m', 'mood'), em = get('e', 'eMood'), me = get('m', 'energy'), ee = get('e', 'eEnergy');
+  if (mm.concat(em).some(x => x != null))
+    h += '<div class="card"><h2>Stimmung</h2>' + lineChart([{ vals: mm, c: '#F2B84B', l: 'morgens' }, { vals: em, c: '#A99BEB', l: 'abends' }], from, days.length) + '</div>';
+  if (me.concat(ee).some(x => x != null))
+    h += '<div class="card"><h2>Energie</h2>' + lineChart([{ vals: me, c: '#F2B84B', l: 'morgens' }, { vals: ee, c: '#A99BEB', l: 'abends' }], from, days.length) + '</div>';
+  // Sechs Gewohnheiten: letzte 7 Tage gegen die 7 davor
+  const hpAvg = (a, b) => { const o = {}; HP_KEYS.forEach(k => { const vals = []; for (let d = a; d <= b; d = addDays(d, 1)) { const x = db.days[d]; if (x && x.e && typeof x.e.data[k] === 'number') vals.push(x.e.data[k]); } o[k] = vals; }); return o; };
+  const cur = hpAvg(addDays(t, -6), t), prev = hpAvg(addDays(t, -13), addDays(t, -7)), all = hpAvg(from, t);
+  if (HP_KEYS.some(k => all[k].length)) {
+    h += '<div class="card"><h2>Die sechs Gewohnheiten</h2><div class="small muted" style="margin-bottom:6px">Durchschnitt im Zeitraum · Pfeil: letzte 7 Tage gegen die 7 davor</div>' + HP_KEYS.map(k => {
+      const a = avg(all[k]); if (a == null) return '';
+      const c = avg(cur[k]), p = avg(prev[k]), tr = c != null && p != null ? (c - p >= 0.5 ? ' <span class="good">↑</span>' : p - c >= 0.5 ? ' <span class="bad">↓</span>' : ' →') : '';
+      return '<div class="bar"><div class="l">' + FIELDS[k].short + '</div><div class="t"><i style="width:' + a * 10 + '%"></i></div><div class="v">' + fmt1(a) + tr + '</div></div>';
+    }).join('') + '</div>';
+  }
+  // Morgenrunde und Abendstimmung (nur Beobachtung)
+  const withM = [], withoutM = [];
+  days.forEach(d => { const x = db.days[d]; if (x && x.e && typeof x.e.data.eMood === 'number') (x.m && (x.m.done || filled(x.m.data.grat)) ? withM : withoutM).push(x.e.data.eMood); });
+  if (withM.length >= 3 && withoutM.length >= 3)
+    h += '<div class="card"><h2>Beobachtung</h2><div>Abendstimmung an Tagen <b>mit</b> Morgenrunde: Ø ' + fmt1(avg(withM)) + ', <b>ohne</b>: Ø ' + fmt1(avg(withoutM)) + '.</div><div class="small muted" style="margin-top:4px">Nur ein Zusammenhang, kein Beweis für Ursache und Wirkung.</div></div>';
+  const tw = topWords(from, t, 18);
+  if (tw.length) h += '<div class="card"><h2>Was immer wieder vorkommt</h2><div class="words">' + tw.map(([w, n]) => '<span>' + esc(w) + ' <small class="muted">' + n + '</small></span>').join('') + '</div><div class="small muted" style="margin-top:8px">Aus Dankbarkeit und Lichtblicken. Das sind die Dinge und Menschen, die deine Tage tragen.</div></div>';
+  const lt = db.ex.filter(x => x.type === 'letter').length, wks = Object.keys(db.weeks).filter(k => db.weeks[k].done).length;
+  h += '<div class="card"><h2>Außerdem</h2><div>' + wks + ' Wochenrückblicke · ' + lt + ' Dankesbriefe · ' + Object.keys(db.days).filter(d => db.days[d].photo).length + ' Fotos</div></div>';
+  if (!written) h += '<div class="small muted" style="text-align:center;margin-top:12px">Sobald du ein paar Tage geschrieben hast, siehst du hier Verläufe.</div>';
+  v.innerHTML = h;
+  v.onclick = ev => { const b = ev.target.closest('[data-range]'); if (b) { statsRange = +b.dataset.range; viewStats(v); } };
+}
+
+// ---------------------------------------------------------------- Ansicht: Uebungen
+function viewExercises(v) {
+  setTitle('Übungen');
+  let h = '<div class="hint" style="margin-top:6px">Gelegentliche Übungen zusätzlich zur täglichen Runde. Seltener, dafür tiefer.</div>';
+  h += Object.keys(EXERCISES).map(k => '<button class="go" data-go="#/ex/new/' + k + '"><b>' + EXERCISES[k].icon + ' ' + EXERCISES[k].name + '</b><span>' + EXERCISES[k].sub + '</span></button>').join('');
+  const wk = weekKey(today());
+  h += '<button class="go" data-go="#/week/' + wk + '"><b>🗓 Wochenrückblick</b><span>Für diese Woche, auch außer der Reihe</span></button>';
+  if (db.ex.length) h += '<div class="card"><h2>Bisher</h2>' + db.ex.map(x => '<div class="item tap" data-go="#/ex/' + x.id + '"><div class="grow"><div>' + esc(EXERCISES[x.type].title(x.data)) + '</div><div class="small muted">' + EXERCISES[x.type].name + ' · ' + dLong(x.date) + (x.data.status ? ' · ' + esc(x.data.status) : '') + '</div></div><span class="muted">›</span></div>').join('') + '</div>';
+  const weeks = Object.keys(db.weeks).filter(k => filled(db.weeks[k].data)).sort().reverse();
+  if (weeks.length) h += '<div class="card"><h2>Wochenrückblicke</h2>' + weeks.map(k => '<div class="item tap" data-go="#/week/' + k + '"><div class="grow">Woche ab ' + dLong(k) + '<div class="small muted">' + esc(short(db.weeks[k].data.high || db.weeks[k].data.lesson || '', 70)) + '</div></div><span class="muted">›</span></div>').join('') + '</div>';
+  v.innerHTML = h;
+  v.onclick = ev => { const b = ev.target.closest('[data-go]'); if (b) go(b.dataset.go); };
+}
+function viewExercise(v, id) {
+  const x = db.ex.find(e => e.id === id); if (!x) { v.innerHTML = '<div class="card">Nicht gefunden.</div>'; return; }
+  const T = EXERCISES[x.type]; setTitle(T.name);
+  let h = '<div class="card"><div class="intro">' + esc(T.intro) + '</div></div>';
+  T.fields.forEach(f => {
+    const val = x.data[f.k];
+    h += '<div class="card">' + head(f) + (f.t === 'chips' ? '<div class="chips">' + f.opts.map(o => '<button class="chip' + (val === o ? ' on' : '') + '" data-chip="' + f.k + '" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>'
+      : inp(f.k, val, '…', f.label, f.t === 'area').replace('<textarea', f.big ? '<textarea style="min-height:220px"' : '<textarea')) + '</div>';
+  });
+  h += '<button class="primary block" id="x-done">Fertig</button><button class="block ghost danger" id="x-del">Löschen</button>';
+  v.innerHTML = h;
+  v.oninput = ev => { const k = ev.target.dataset.k; if (k) { x.data[k] = ev.target.value; save(); } };
+  v.onchange = null;
+  v.onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.chip) { x.data[b.dataset.chip] = b.dataset.v; save(); b.parentNode.querySelectorAll('button').forEach(n => n.classList.toggle('on', n === b)); }
+    else if (b.id === 'x-done') { if (!filled(x.data)) { db.ex = db.ex.filter(e => e !== x); save(); } back(); }
+    else if (b.id === 'x-del') confirmDialog('Übung löschen?', 'Dieser Eintrag wird gelöscht.', 'Löschen', () => { db.ex = db.ex.filter(e => e !== x); save(); back(); });
+    else if (b.dataset.mic) {
+      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
+      Voice.listen(b.dataset.ml).then(res => { b.textContent = '🎤'; b.disabled = false; if (res.kind !== 'heard') { if (res.kind === 'unavailable') toast('Spracheingabe nicht verfügbar.'); return; }
+        x.data[k] = appendText(x.data[k], res.text); save(); const el = v.querySelector('[data-k="' + k + '"]'); if (el) el.value = x.data[k]; });
+    }
+  };
+}
+
+// ---------------------------------------------------------------- Ansicht: Einstellungen
+function viewSettings(v) {
+  setTitle('Mehr');
+  const c = db.cfg, sel = (id, val, withEmpty) => '<select id="' + id + '">' + (withEmpty ? '<option value="">wie Standard</option>' : '') + MODE_KEYS.map(k => '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + MODES[k].name + '</option>').join('') + '</select>';
+  const native = !!(NATIVE && NATIVE.setReminders);
+  let h = '<div class="card"><h2>Modus</h2><div class="hint">Vorauswahl für neue Runden. Du kannst ihn jedes Mal ändern.</div>' + modeChips(c.defMode, 'data-def') +
+    '<div class="small muted" style="margin:12px 0 6px">Je Wochentag anders (z. B. Voll am Sonntag):</div>' +
+    [1, 2, 3, 4, 5, 6, 0].map(i => '<div class="row" style="margin-top:6px"><div style="width:96px">' + WDL[i] + '</div><div class="grow">' + sel('dm' + i, c.dayModes[i], true) + '</div></div>').join('') + '</div>';
+  h += '<div class="card"><h2>Erinnerungen</h2>' +
+    '<label class="c" style="margin-top:0"><input type="checkbox" id="rm-on"' + (c.remM.on ? ' checked' : '') + '><span class="grow">Morgens</span><input type="time" id="rm-t" value="' + esc(c.remM.time) + '" style="width:120px"></label>' +
+    '<label class="c"><input type="checkbox" id="re-on"' + (c.remE.on ? ' checked' : '') + '><span class="grow">Abends</span><input type="time" id="re-t" value="' + esc(c.remE.time) + '" style="width:120px"></label>' +
+    '<div class="small muted" style="margin-top:8px">' + (native ? (notifyAllowed() || !(c.remM.on || c.remE.on) ? 'Ein Tipp auf die Erinnerung öffnet direkt die passende Runde. Kann ein paar Minuten später kommen, damit der Akku geschont wird.' : '<span class="bad">Benachrichtigungen sind für Lichtblick gesperrt.</span> Erlauben in den Android-Einstellungen unter Apps → Lichtblick → Benachrichtigungen.')
+      : 'Erinnerungen gibt es nur in der installierten App.') + '</div></div>';
+  h += '<div class="card"><h2>Wochenrückblick</h2><div class="row"><div class="grow">Erscheint ab</div><div style="width:150px"><select id="wday">' + [1, 2, 3, 4, 5, 6, 0].map(i => '<option value="' + i + '"' + (i === c.weekDay ? ' selected' : '') + '>' + WDL[i] + '</option>').join('') + '</select></div></div></div>';
+  h += '<div class="card"><h2>Health-OS-Export</h2><label class="c" style="margin-top:0"><input type="checkbox" id="ex-on"' + (c.exportOn ? ' checked' : '') + '><span>„Für Health-OS kopieren“ anbieten (nach der Abendrunde und in jedem Tag)</span></label>' +
+    '<label class="c"><input type="checkbox" id="ex-tx"' + (c.exportText ? ' checked' : '') + (c.exportOn ? '' : ' disabled') + '><span>Stichworte mitschicken (Dankbarkeit, Lichtblicke, Gelerntes). Sonst nur Zahlen.</span></label>' +
+    (c.exportOn ? '<button class="block" id="ex-today">Heute kopieren</button>' : '') + '</div>';
+  h += '<div class="card"><h2>Sicherung</h2><div class="hint">Alles bleibt nur auf diesem Handy. Eine Sicherung schützt vor Verlust beim Handywechsel oder Deinstallieren.</div>' +
+    '<label class="c" style="margin-top:0"><input type="checkbox" id="bk-ph" checked><span>Fotos mitsichern (Datei wird größer)</span></label>' +
+    '<button class="block" id="bk-save">Sicherung als Datei speichern</button><button class="block" id="bk-load">Sicherung einspielen</button></div>';
+  h += '<button class="go" data-go="#/about"><b>Über die Methode</b><span>Woher die Fragen kommen und was die Forschung sagt</span></button>';
+  h += '<button class="block ghost danger" id="wipe">Alle Daten löschen</button><div class="foot">Lichtblick ' + VERSION + ' · offline, ohne Konto, ohne Werbung</div>';
+  v.innerHTML = h;
+  v.onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.def) { c.defMode = b.dataset.def; save(); viewSettings(v); }
+    else if (b.dataset.go) go(b.dataset.go);
+    else if (b.id === 'ex-today') showExport(today());
+    else if (b.id === 'bk-save') doBackup($('bk-ph').checked);
+    else if (b.id === 'bk-load') doRestore();
+    else if (b.id === 'wipe') confirmDialog('Alle Daten löschen?', 'Alle Einträge, Fotos, Übungen und Einstellungen. Das lässt sich nur mit einer Sicherung rückgängig machen.', 'Alles löschen', () => {
+      const f = freshDb(); Object.keys(db).forEach(k => delete db[k]); Object.assign(db, f); save(); Photos.clear(); applyReminders(); go('#/');
+    });
+  };
+  v.onchange = ev => {
+    const el = ev.target, id = el.id;
+    if (/^dm\d$/.test(id)) c.dayModes[+id.slice(2)] = el.value;
+    else if (id === 'rm-on') c.remM.on = el.checked; else if (id === 'rm-t') c.remM.time = el.value || '07:00';
+    else if (id === 're-on') c.remE.on = el.checked; else if (id === 're-t') c.remE.time = el.value || '21:30';
+    else if (id === 'wday') c.weekDay = +el.value;
+    else if (id === 'ex-on') { c.exportOn = el.checked; if (!el.checked) c.exportText = false; }
+    else if (id === 'ex-tx') c.exportText = el.checked;
+    else return;
+    save();
+    if (/^r[me]-/.test(id)) { applyReminders(); if (/-on$/.test(id) && el.checked) setTimeout(() => viewSettings(v), 1500); }
+    if (/^ex-/.test(id)) viewSettings(v);
+  };
+  v.oninput = null;
+}
+function doBackup(withPhotos) {
+  const done = photos => {
+    const text = JSON.stringify(makeBackup(db, photos));
+    saveFile('lichtblick-sicherung-' + today() + '.json', text).then(ok => toast(ok ? 'Sicherung gespeichert' : 'Nicht gespeichert'));
+  };
+  if (!withPhotos) { done({}); return; }
+  Photos.keys().then(keys => Promise.all(keys.map(k => Photos.get(k).then(u => [k, u])))).then(pairs => { const o = {}; pairs.forEach(([k, u]) => { if (u) o[k] = u; }); done(o); });
+}
+function doRestore() {
+  pickFile('*/*').then(f => {
+    if (!f || !f.b64) return;
+    let parsed; try { parsed = parseBackup(b64ToText(f.b64)); } catch (e) { toast('Das ist keine Lichtblick-Sicherung.'); return; }
+    const n = Object.keys(parsed.data.days).length, np = Object.keys(parsed.photos).length;
+    confirmDialog('Sicherung einspielen?', 'Sie enthält ' + n + ' Tage' + (np ? ' und ' + np + ' Fotos' : '') + ' und ersetzt alles, was gerade in der App ist' + (np ? '' : ' (vorhandene Fotos bleiben)') + '.', 'Einspielen', () => {
+      Object.keys(db).forEach(k => delete db[k]); Object.assign(db, parsed.data); save();
+      const ph = np ? Photos.clear().then(() => Promise.all(Object.keys(parsed.photos).map(k => Photos.put(k, parsed.photos[k])))) : Promise.resolve();
+      ph.then(() => { applyReminders(); toast('Sicherung eingespielt'); go('#/'); });
+    });
+  });
+}
+function viewAbout(v) {
+  setTitle('Über die Methode');
+  v.innerHTML = '<div class="card about">' +
+    '<p>Lichtblick verbindet zwei bekannte Journal-Formate mit dem, was die Forschung über Dankbarkeit und Selbstreflexion weiß. Alle Fragen sind eigene Formulierungen.</p>' +
+    '<h3>Kurz: der 5-Minuten-Kern</h3><p>Morgens drei Dinge, für die du dankbar bist, was den Tag großartig machen würde und ein Satz, wer du heute sein willst. Abends drei schöne Momente und eine Stellschraube. Das Format geht auf das „Five Minute Journal“ (Intelligent Change) zurück.</p>' +
+    '<h3>Standard und Voll: Burchard</h3><p>Brendon Burchard („High Performance Planner“, „High Performance Journal“) setzt auf Prioritäten, den Blick auf andere Menschen und eine tägliche Bewertung von sechs Gewohnheiten: Klarheit, Energie, Notwendigkeit, Produktivität, Einfluss und Mut. Seine Formate gelten als gründlich, aber täglich lang. Deshalb wählst du hier jeden Tag selbst, wie viel du machst.</p>' +
+    '<h3>Was die Forschung beisteuert</h3><ul>' +
+    '<li><b>Abwechslung:</b> Wer jeden Tag dasselbe schreibt, gewöhnt sich daran, und die Wirkung lässt nach (Lyubomirsky, Sheldon und Schkade 2005). Deshalb wechseln die Leitfragen, und Lichtblick merkt an, wenn ein Eintrag den letzten Tagen gleicht.</li>' +
+    '<li><b>Tiefe und Konkretheit:</b> Ein konkreter, begründeter Punkt wirkt mehr als drei allgemeine (Emmons und McCullough 2003). Deshalb das „Warum?“.</li>' +
+    '<li><b>Drei gute Dinge mit Ursache:</b> Abends drei gute Ereignisse und ihre Ursache aufschreiben; in Studien hielt der Effekt Monate (Seligman, Steen, Park und Peterson 2005).</li>' +
+    '<li><b>Dank an Menschen:</b> Dankbarkeit gegenüber anderen stärkt Beziehungen (Algoe 2012). Ein Dankesbrief, am besten vorgelesen, hatte den stärksten Kurzzeiteffekt (Seligman u. a. 2005; Toepfer, Cichy und Peters 2012).</li>' +
+    '<li><b>Mentale Subtraktion:</b> Sich Gutes kurz wegzudenken macht es wieder sichtbar (Koo, Algoe, Wilson und Gilbert 2008).</li>' +
+    '<li><b>Vor dem Schlafen:</b> Dankbare Gedanken vor dem Einschlafen gingen mit besserem Schlaf einher (Wood, Joseph, Lloyd und Atkins 2009). Deshalb ist die Abendrunde komplett diktierbar.</li>' +
+    '<li><b>Wenn-dann-Pläne und WOOP:</b> Ein konkreter Plan für das Wann und Wo erhöht die Chance, dass du es tust (Gollwitzer 1999). WOOP ergänzt das innere Hindernis (Oettingen 2014).</li>' +
+    '<li><b>Bestes mögliches Ich:</b> Eine realistische, gute Zukunft ausmalen hebt Optimismus und Stimmung (King 2001; Sheldon und Lyubomirsky 2006).</li>' +
+    '<li><b>Kopf frei:</b> Belastendes aufzuschreiben kann entlasten (Pennebaker 1997).</li>' +
+    '<li><b>Ehrlich bleiben:</b> Übersichtsarbeiten finden echte, aber eher kleine Effekte (Davis u. a. 2016; Dickens 2017). Lichtblick ist kein Wundermittel und keine Therapie. Deshalb gibt es keinen Serien-Druck: Jeder Eintrag zählt, verpasste Tage nicht.</li></ul>' +
+    '<h3>Datenschutz</h3><p>Alles bleibt auf deinem Handy. Kein Konto, kein Internet. Der Health-OS-Export ist aus, bis du ihn einschaltest, und schickt ohne Häkchen nur Zahlen.</p></div>';
+}
+
+// ---------------------------------------------------------------- Dialoge
+function openModal(html, init) { $('modal-in').innerHTML = html; $('modal').hidden = false; init && init($('modal-in')); }
+function closeModal() { $('modal').hidden = true; $('modal-in').innerHTML = ''; }
+$('modal').addEventListener('click', ev => { if (ev.target === $('modal')) closeModal(); });
+function confirmDialog(title, text, okLabel, onOk) {
+  openModal('<h3>' + esc(title) + '</h3><div class="small muted">' + esc(text) + '</div><div class="btns"><button id="c-no">Abbrechen</button><button class="danger" id="c-ok">' + esc(okLabel) + '</button></div>', m => {
+    m.querySelector('#c-no').onclick = closeModal;
+    m.querySelector('#c-ok').onclick = () => { closeModal(); onOk(); };
+  });
+}
+let toastT = null;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function showExport(date) {
+  const text = exportText(date, db, db.cfg.exportText);
+  openModal('<h3>Für Health-OS</h3><div class="small muted">Kopieren und in den Health-OS-Chat einfügen.' + (db.cfg.exportText ? ' Enthält Stichworte aus deinem Journal.' : ' Nur Zahlen, keine Texte.') + '</div>' +
+    '<textarea class="mono" readonly id="x-text">' + esc(text) + '</textarea><div class="small" id="x-msg"></div>' +
+    '<div class="btns"><button id="x-close">Schließen</button><button class="primary" id="x-copy">Kopieren</button></div>', m => {
+    m.querySelector('#x-close').onclick = closeModal;
+    m.querySelector('#x-copy').onclick = () => { const ok = copyToClipboard(text); $('x-msg').textContent = ok ? 'Kopiert ✓' : 'Bitte Text markieren und kopieren.'; };
+  });
+}
+
+// ---------------------------------------------------------------- Selbsttest
+function lbTests() {
+  const out = [], ok = (name, cond) => out.push((cond ? 'OK   ' : 'FAIL ') + name);
+  // Modi
+  ok('Alle Felder der Modi existieren', MODE_KEYS.every(m => ['m', 'e'].every(r => MODES[m][r].every(k => FIELDS[k]))));
+  ok('Kurz steckt in Standard', ['m', 'e'].every(r => MODES.kurz[r].every(k => MODES.std[r].indexOf(k) >= 0)));
+  ok('Standard steckt in Voll (außer Wenn-dann, das WOOP ersetzt)', ['m', 'e'].every(r => MODES.std[r].every(k => k === 'ifthen' || MODES.voll[r].indexOf(k) >= 0)));
+  ok('Keine doppelten Felder je Runde', MODE_KEYS.every(m => ['m', 'e'].every(r => new Set(MODES[m][r]).size === MODES[m][r].length)));
+  ok('Skalen haben Kurznamen', Object.keys(FIELDS).every(k => FIELDS[k].t !== 'score' || FIELDS[k].short));
+  ok('Alle sechs HP-Skalen in Voll abends', HP_KEYS.every(k => MODES.voll.e.indexOf(k) >= 0));
+  ok('Listen haben Platzhalter je Zeile', Object.keys(FIELDS).every(k => FIELDS[k].t !== 'list' || FIELDS[k].ph.length === FIELDS[k].n));
+  ok('Morgen und Abend enden mit Kopf frei', MODE_KEYS.every(m => MODES[m].m.slice(-1)[0] === 'free' && MODES[m].e.slice(-1)[0] === 'free'));
+  // Datum
+  ok('Wochenbeginn Samstag', weekKey('2026-11-28') === '2026-11-23');
+  ok('Wochenbeginn Sonntag', weekKey('2026-11-29') === '2026-11-23');
+  ok('Wochenbeginn Montag', weekKey('2026-11-30') === '2026-11-30');
+  ok('Zeitumstellung Oktober', addDays('2026-10-25', 1) === '2026-10-26' && addDays('2026-10-26', -1) === '2026-10-25');
+  ok('Zeitumstellung März', addDays('2026-03-28', 1) === '2026-03-29' && addDays('2026-03-29', 1) === '2026-03-30');
+  ok('Jahreswechsel', addDays('2026-12-31', 1) === '2027-01-01' && dayNum('2027-01-01') - dayNum('2026-12-31') === 1);
+  // Rotation
+  const st = freshDb(); let rep = false, distinct = true; const hist = [];
+  for (let i = 0; i < 80; i++) {
+    const d = addDays('2026-01-01', i), data = {}; assignPrompts(data, d, st);
+    const ps = data.grat.map(g => g.p); if (new Set(ps).size !== 3) distinct = false;
+    hist.push(ps); const recent = [].concat(...hist.slice(-12, -1)); if (ps.some(p => recent.indexOf(p) >= 0)) rep = true;
+  }
+  ok('Drei verschiedene Leitfragen pro Tag', distinct);
+  ok('Keine Leitfrage innerhalb von 12 Tagen doppelt', !rep);
+  const d2 = { grat: [{ t: 'x', p: 5 }] }; assignPrompts(d2, '2026-02-01', freshDb());
+  ok('Vorhandene Leitfragen bleiben', d2.grat[0].p === 5 && d2.grat.length === 3 && d2.grat[0].t === 'x');
+  // Aehnlichkeit
+  ok('Ähnlich: gleicher Satz anders geschrieben', similarity('Kaffee mit Anna am Morgen', 'Der Kaffee mit Anna morgens') >= 0.6);
+  ok('Nicht ähnlich: verschiedene Dinge', similarity('Kaffee mit Anna', 'Spaziergang im Wald mit dem Hund') < 0.3);
+  ok('Leerer Text ist nie ähnlich', similarity('', 'Kaffee') === 0);
+  // Export
+  const ex = freshDb(); ex.days['2026-11-28'] = { photo: true,
+    m: { mode: 'std', done: true, at: '07:10', data: { mood: 7, energy: 6, grat: [{ t: 'Geheimer Kaffee', p: 1 }, { t: 'Anna', p: 2 }, {}], prio: ['Bericht', '', ''] } },
+    e: { mode: 'voll', done: true, at: '22:00', data: { eMood: 8, eClar: 7, eEnergy: 5, hpNec: 8, hpProd: 6, hpInfl: 6, hpCour: 7, good: [{ t: 'Sonnenaufgang', why: 'früh raus' }], learned: 'Geduld' } } };
+  const x0 = exportText('2026-11-28', ex, false), x1 = exportText('2026-11-28', ex, true);
+  ok('Export beginnt mit LICHTBLICK und Datum', x0.split('\n')[0] === 'LICHTBLICK 2026-11-28');
+  ok('Export ohne Stichworte enthält keinen Freitext', x0.indexOf('Kaffee') < 0 && x0.indexOf('Sonnenaufgang') < 0 && x0.indexOf('Geduld') < 0 && x0.indexOf('Bericht') < 0);
+  ok('Export mit Zahlen', /Stimmung 7\/10, Energie 6\/10, Dankbar 2/.test(x0) && /Mut 7\/10/.test(x0) && /Lichtblicke 1/.test(x0) && /Foto: ja/.test(x0));
+  ok('Export mit Stichworten', x1.indexOf('Geheimer Kaffee') >= 0 && x1.indexOf('Sonnenaufgang (früh raus)') >= 0 && x1.indexOf('Geduld') >= 0);
+  ok('Export ohne Einträge', exportText('2026-01-01', ex, false) === 'LICHTBLICK 2026-01-01\nMorgen: –\nAbend: –\nFoto: nein\nLICHTBLICK-JSON-START\n{"datum":"2026-01-01","lb_morgen":false,"lb_abend":false,"lb_foto":false}\nLICHTBLICK-JSON-ENDE');
+  const js = JSON.parse(x1.split('\n').slice(-2)[0]);
+  ok('Export-JSON mit Zahlen, ohne Text', js.lb_stimmung_m === 7 && js.lb_mut === 7 && js.lb_dankbar_n === 2 && js.lb_lichtblicke_n === 1 && js.lb_modus_a === 'voll' && js.lb_foto === true &&
+    x1.split('\n').slice(-2)[0].indexOf('Kaffee') < 0 && x1.trim().endsWith('LICHTBLICK-JSON-ENDE'));
+  // Sicherung
+  const bk = parseBackup(JSON.stringify(makeBackup(ex, { '2026-11-28': 'data:image/jpeg;base64,AA' })));
+  ok('Sicherung hin und zurück', bk.data.days['2026-11-28'].e.data.hpCour === 7 && bk.photos['2026-11-28'] === 'data:image/jpeg;base64,AA');
+  let threw = false; try { parseBackup('{"app":"anders","data":{}}'); } catch (e) { threw = true; }
+  ok('Fremde Datei wird abgelehnt', threw);
+  ok('Kaputte Einträge werden verworfen', Object.keys(normalize({ days: { 'quatsch': {}, '2026-01-02': { m: { mode: 'gibtsnicht', data: {} } } } }).days).join() === '2026-01-02' &&
+    normalize({ days: { '2026-01-02': { m: { mode: 'gibtsnicht' } } } }).days['2026-01-02'].m.mode === 'std');
+  // Modus je Wochentag
+  const cfg = JSON.parse(JSON.stringify(DEFAULT_CFG)); cfg.dayModes[0] = 'voll';
+  ok('Modus je Wochentag', modeFor('2026-11-29', cfg) === 'voll' && modeFor('2026-11-28', cfg) === 'std');
+  // Sonstiges
+  ok('esc', esc('<b a="1">\'&') === '&lt;b a=&quot;1&quot;&gt;&#39;&amp;');
+  ok('filled', !filled({ grat: [{ p: 3 }, {}] }) && filled({ grat: [{ t: 'x' }] }) && filled(0) && !filled('  '));
+  ok('Zitate kurz genug', QUOTES.every(q => q.t.length <= 240 && q.a));
+  ok('Genug Leitfragen', GRAT_PROMPTS.length >= 36 && new Set(GRAT_PROMPTS).size === GRAT_PROMPTS.length);
+  const fails = out.filter(l => l.startsWith('FAIL')).length;
+  console.log(out.join('\n'));
+  console.log((fails ? fails + ' FEHLER' : 'Alles OK') + ' (' + (out.length - fails) + '/' + out.length + ')');
+  return { ok: !fails, passed: out.length - fails, total: out.length, lines: out };
+}
+window.lbTests = lbTests;
+
+// ---------------------------------------------------------------- Start
+applyReminders();
+render();
+window.lbLaunch();
+if (/[?&]debug=1/.test(location.search)) {
+  const r = lbTests(), d = document.createElement('div');
+  d.className = 'card small'; d.style.borderColor = r.ok ? 'var(--good)' : 'var(--bad)';
+  d.textContent = 'Selbsttest: ' + r.passed + '/' + r.total + (r.ok ? ' OK' : ' – ' + r.lines.filter(l => l.startsWith('FAIL')).join(' | '));
+  document.getElementById('app').prepend(d);
+}
+</script>
+</body>
+</html>

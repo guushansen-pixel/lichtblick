@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher-Icon fuer Lichtblick: eine aufgehende Sonne ueber dem Horizont,
+     mit fuenf Strahlen. 108x108, Motiv innerhalb von Radius 31 um die Mitte
+     (54,54), damit die runde Launcher-Maske nichts abschneidet.
+     Hintergrundfarbe kommt per -IconBackground (#16131C). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Sonnen-Halbkreis, Mittelpunkt (54,64), r=15 -->
+    <path android:fillColor="#F2B84B"
+        android:pathData="M39,64 a15,15 0 0 1 30,0 z" />
+    <!-- Strahlen -->
+    <path android:fillColor="#F2B84B"
+        android:pathData="M52.5,30 h3 v11 h-3 z" />
+    <path android:fillColor="#F2B84B"
+        android:pathData="M30.6,41.7 l2.1,-2.1 l7.8,7.8 l-2.1,2.1 z" />
+    <path android:fillColor="#F2B84B"
+        android:pathData="M77.4,41.7 l-2.1,-2.1 l-7.8,7.8 l2.1,2.1 z" />
+    <path android:fillColor="#F2B84B"
+        android:pathData="M26,62.5 h9 v3 h-9 z" />
+    <path android:fillColor="#F2B84B"
+        android:pathData="M73,62.5 h9 v3 h-9 z" />
+    <!-- Horizont in Abendfarbe -->
+    <path android:fillColor="#A99BEB"
+        android:pathData="M31,69 h46 a2,2 0 0 1 0,4 h-46 a2,2 0 0 1 0,-4 z" />
+    <path android:fillColor="#A99BEB"
+        android:fillAlpha="0.55"
+        android:pathData="M41,77 h26 a2,2 0 0 1 0,4 h-26 a2,2 0 0 1 0,-4 z" />
+</vector>

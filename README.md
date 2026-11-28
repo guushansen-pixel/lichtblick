@@ -1,0 +1,96 @@
+# Lichtblick
+
+Dankbarkeits- und Journal-App für Android, offline, ohne Konto. Sie verbindet
+das Format des *Five Minute Journal* (Intelligent Change) mit den Extras von
+Brendon Burchards *High Performance Planner/Journal* und mit Befunden aus der
+Forschung zu Dankbarkeit und Selbstreflexion. Alle Fragen sind eigene
+Formulierungen, keine Buchzitate.
+
+Reine Web-App in einer Datei (`web/index.html`), die per
+[apk-builder](../apk-builder) zur APK wird. Eine kleine native Brücke
+ergänzt Diktat, Foto- und Dateiauswahl, „Speichern unter“ und zwei
+tägliche Erinnerungen.
+
+## Ablauf
+
+Jeden Tag eine **Morgen-** und eine **Abendrunde**, unabhängig voneinander.
+Den Umfang wählst du pro Runde neu (Vorauswahl in den Einstellungen, auch je
+Wochentag):
+
+| Modus | Morgen | Abend |
+|---|---|---|
+| **Kurz** (≈ 5 Min) | 3× dankbar (wechselnde Leitfrage, „Warum?“), was den Tag großartig macht, „Ich bin …“ | 3 Lichtblicke mit Ursache, was besser ginge, Foto |
+| **Standard** (≈ 10 Min) | + Stimmung, Energie (1–10), 3 Prioritäten, Wenn-dann-Plan, Wertschätzung für jemanden | + Stimmung, Energie, Klarheit, was du gelernt hast |
+| **Voll** (≈ 15 Min) | + Gefühl für den Tag, WOOP statt Wenn-dann, wer dich in Bestform braucht, was Druck rausnimmt | + alle sechs Gewohnheiten nach Burchard, was gut lief, wo du mutig warst, Fokus für morgen |
+
+Jede Runde hat optional „Kopf frei“ (expressives Schreiben). Dazu:
+
+- **Wochenrückblick** ab dem eingestellten Wochentag (Standard: Sonntag), mit
+  den Lichtblicken und Durchschnitten der Woche, optional „bestes mögliches Ich“.
+- **Übungen:** Dankesbrief, mentale Subtraktion, bestes mögliches Ich.
+- **Verlauf:** Kalender, Volltextsuche, Fotos des Monats, Tagesansicht.
+- **Auswertung:** Stimmung und Energie (7-Tage-Schnitt), die sechs Gewohnheiten
+  mit Trend, Tage pro Woche, häufigste Wörter.
+- **Startseite:** „An diesem Tag“ (vor 1 Woche, 1 Monat, 3 Monaten, 1 Jahr),
+  Zitat des Tages (gemeinfrei, eigene Übersetzung, oder eigene Sätze),
+  Wochenpunkte ohne Serien-Druck.
+
+## Forschung, die ins Design eingeflossen ist
+
+Ausführlich in der App unter Mehr → „Über die Methode“.
+
+- Rotierende Leitfragen und ein Hinweis auf Wiederholungen gegen Gewöhnung
+  (Lyubomirsky, Sheldon und Schkade 2005).
+- „Warum?“ für Tiefe und Konkretheit (Emmons und McCullough 2003).
+- Drei gute Dinge plus Ursache (Seligman u. a. 2005).
+- Dankesbrief und Dank an Menschen (Seligman u. a. 2005; Toepfer u. a. 2012;
+  Algoe 2012), mentale Subtraktion (Koo u. a. 2008).
+- Abendrunde vor dem Schlaf (Wood u. a. 2009).
+- Wenn-dann-Pläne (Gollwitzer 1999) und WOOP (Oettingen 2014).
+- Bestes mögliches Ich (King 2001; Sheldon und Lyubomirsky 2006).
+- Ehrlich: Die Effekte in Übersichtsarbeiten sind real, aber eher klein
+  (Davis u. a. 2016; Dickens 2017). Deshalb kein Streak-Druck.
+
+## Datenmodell
+
+`localStorage["lichtblick.v1"]`:
+
+```
+{ schema: 1,
+  cfg: { defMode, dayModes[7] (Index = getDay(), '' = Standard), weekDay,
+         remM: {on, time}, remE: {on, time}, exportOn, exportText },
+  days: { "JJJJ-MM-TT": { photo: bool,
+          m: { mode: kurz|std|voll, data: {...}, done, at: "HH:MM" },
+          e: { ... } } },
+  weeks: { "<Montag JJJJ-MM-TT>": { data: {high, people, plus, minus, lesson, next, bps}, done, at } },
+  ex: [ { id, type: letter|sub|bps, date, data } ],
+  seen: { <Leitfragen-Index>: "<zuletzt gezeigt>" } }
+```
+
+Feldschlüssel in `data` (nie umbenennen): Morgen `mood energy feel grat great
+prio ifthen woop needs appr stress aff free`; Abend `eMood eEnergy eClar hpNec
+hpProd hpInfl hpCour good went brave learned better tomorrow free`.
+`grat`/`good` sind Listen von `{t, why, p}` (`p` = Index der Leitfrage).
+
+Fotos: IndexedDB `lichtblick` → Store `photos`, Schlüssel = Datum, Wert =
+JPEG-Data-URL (max. 1200 px). Sicherung: JSON `{app:'lichtblick', version,
+created, data, photos}`, Fotos optional.
+
+## Health-OS-Export
+
+Standardmäßig aus. Eingeschaltet kopiert „Für Health-OS kopieren“ einen Text,
+der mit `LICHTBLICK <Datum>` beginnt, Zahlen pro Runde nennt und mit einem
+Block `LICHTBLICK-JSON-START … LICHTBLICK-JSON-ENDE` endet (Felder `lb_*`,
+nur Zahlen und Ja/Nein). Freitext kommt nur mit, wenn „Stichworte
+mitschicken“ angekreuzt ist, und nie in den JSON-Block. Der
+`health-os-debrief`-Skill (`../health-os-skills`) kennt das Format.
+
+## Native Brücke
+
+`window.LbAndroid` aus `android-src/LichtBridge.java`: `listen` (Diktat per
+RecognizerIntent), `pickFile`/`takePicked*`, `saveFile`, `copyText`,
+`setReminders`, `notificationsAllowed`, `takeLaunchRound`. Erinnerungen in
+`ReminderScheduler`/`ReminderReceiver`/`BootReceiver` (zwei Einmal-Alarme mit
+`setAndAllowWhileIdle`, neu geplant bei Start, Neustart und App-Update). Ein
+Tipp auf die Erinnerung öffnet die passende Runde. Keine Internet-, Kamera-
+oder Mikrofon-Berechtigung.

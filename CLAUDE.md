@@ -1,0 +1,58 @@
+# Lichtblick
+
+Offline-Android-App für Dankbarkeit und Journaling: Morgen- und Abendrunde
+in drei Modi (Kurz nach dem Five Minute Journal, Standard und Voll mit den
+Extras von Brendon Burchard), Wochenrückblick, Übungen, Foto des Tages,
+Verlauf, Auswertung, optionaler Health-OS-Export. Reine Web-App in einer
+Datei, die per [apk-builder](../apk-builder) zur APK wird. Ablauf,
+Forschungsbezug und Datenmodell stehen in [README.md](README.md), Versionen
+in [CHANGELOG.md](CHANGELOG.md).
+
+## Build & Test
+
+Kein Bundler, kein Build-Step. Testserver `node tools/serve.mjs` (Port
+8240, auch als `lichtblick` in `.claude/launch.json` im Workspace-Root), dann
+`http://localhost:8240/web/`. `?debug=1` führt den Selbsttest aus (Zeile auf
+der Startseite, auch per `lbTests()` in der Konsole). Er muss komplett OK
+zeigen. Diktat im Test: `window.LB_FAKE_VOICE = ['Antwort', …]`.
+
+APK bauen nur über den Wrapper (hängt die native Brücke an):
+
+```powershell
+cd "D:\claude code projects\lichtblick"
+.\build.ps1 -Release   # signiert -> dist\lichtblick-<v>.apk
+```
+
+## Konventionen
+
+- Alles in `web/index.html`, kein Framework, kein Netzwerk.
+- **Keine Buchzitate.** Fragen sind eigene Formulierungen; Burchard und das
+  Five Minute Journal werden nur in „Über die Methode“ genannt. Zitate des
+  Tages nur gemeinfrei (Seneca, Marc Aurel, Epiktet, Cicero, Goethe) in
+  eigener Übersetzung oder eigene Sätze.
+- Inhalte sind Daten: `FIELDS` (Feldtypen), `MODES` (welche Felder pro Modus
+  und Runde), `GRAT_PROMPTS`, `WEEK_FIELDS`, `EXERCISES`. Der Selbsttest
+  prüft, dass Kurz ⊂ Standard ⊂ Voll (außer `ifthen`, das in Voll WOOP
+  ersetzt).
+- Feldschlüssel nie umbenennen (Liste im README); Auswertung, Export und alte
+  Einträge lesen sie.
+- Health-OS-Export ist **standardmäßig aus** und schickt Freitext nur mit
+  „Stichworte mitschicken“, nie im JSON-Block. Format ändern heißt auch
+  `../health-os-skills/health-os-debrief/SKILL.md` anpassen und das
+  `.skill`-Paket neu bauen (Daniel lädt es selbst hoch).
+- Fotos gehören in IndexedDB, nie in localStorage.
+- Alles Eingetippte durch `esc()`. Kein `confirm()`/`alert()`: eigene Dialoge
+  über `openModal`/`confirmDialog`.
+- Kein Serien-Druck: verpasste Tage werden nirgends als Versagen gezeigt.
+
+## Aktueller Stand
+
+v1.0 (code 1, 2026-11-28): drei Modi, Wochenrückblick, drei Übungen,
+Foto des Tages, Verlauf mit Suche, Auswertung, Sicherung als Datei,
+Erinnerungen morgens und abends, Diktat, Export. Selbsttest 34/34, im Browser
+durchgespielt (Handy-Format, alle Modi, Foto-Verkleinerung, Sicherung hin und
+zurück). Release-APK gebaut. **Am Gerät nichts getestet.**
+
+Nur am Gerät prüfbar: Erinnerungen (Berechtigungsdialog, Zustellung,
+Neustart, Tipp öffnet die richtige Runde), Diktat über den Google-Dialog,
+Galerie-Auswahl samt Bildausrichtung, „Speichern unter“, Icon.

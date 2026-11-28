@@ -1,0 +1,160 @@
+<#
+.SYNOPSIS
+    Baut Lichtblick ueber apk-builder und haengt die native Bruecke an.
+.DESCRIPTION
+    Aufbau wie sorgen-kompass\build.ps1. apps\Lichtblick unter apk-builder wird
+    bei jedem Lauf per -Force neu aus dem Template erzeugt, die Patches laufen
+    deshalb jedes Mal erneut. Throw-Guards: Aendert sich das Template, bricht
+    der Build laut ab, statt still eine APK ohne Bruecke zu bauen.
+
+    - android-src\*.java (LichtBridge, ReminderScheduler, ReminderReceiver,
+      BootReceiver) werden mit dem echten Paketnamen kopiert.
+    - Manifest: <queries> fuer RECOGNIZE_SPEECH (Diktat), POST_NOTIFICATIONS
+      und RECEIVE_BOOT_COMPLETED (Erinnerungen), die beiden Receiver.
+    - MainActivity: Bruecke "LbAndroid", onActivityResult, onNewIntent
+      (Tipp auf eine Erinnerung bei laufender App).
+    - Keine Internet-, Kamera- oder Mikrofon-Berechtigung.
+
+    Mit -Release landet die signierte APK zusaetzlich als
+    dist\lichtblick-<Version>.apk (aeltere dist-APKs werden entfernt).
+.EXAMPLE
+    .\build.ps1 -VersionName 1.1 -VersionCode 2 -Release
+#>
+[CmdletBinding()]
+param(
+    [string]$VersionName = '1.0',
+    [int]$VersionCode = 1,
+    [switch]$Release,
+    [switch]$Install
+)
+
+$ErrorActionPreference = 'Stop'
+
+# javac lehnt eine UTF-8-BOM ab; PS 5.1 schreibt mit -Encoding utf8 immer eine.
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+function Write-TextNoBom {
+    param([string]$Path, [string]$Content)
+    [System.IO.File]::WriteAllText($Path, $Content, $Utf8NoBom)
+}
+function Replace-Once {
+    param([string]$Text, [string]$Needle, [string]$Replacement, [string]$What)
+    $idx = $Text.IndexOf($Needle)
+    if ($idx -lt 0) {
+        throw "Patchziel '$What' nicht gefunden - hat sich das apk-builder-Template geaendert?"
+    }
+    return $Text.Substring(0, $idx) + $Replacement + $Text.Substring($idx + $Needle.Length)
+}
+
+$ProjectRoot = $PSScriptRoot
+$ApkBuilder  = "D:\claude code projects\apk-builder"
+$PackageId   = "com.daniel.lichtblick"
+$AppName     = "Lichtblick"
+$appDir      = Join-Path $ApkBuilder "apps\$AppName"
+
+& "$ApkBuilder\new-app.ps1" -Name $AppName -PackageId $PackageId `
+    -WebRoot (Join-Path $ProjectRoot 'web') `
+    -Icon (Join-Path $ProjectRoot 'icon.xml') `
+    -IconBackground "#16131C" -Portrait `
+    -VersionName $VersionName -VersionCode $VersionCode -Force
+
+$mainDir = Join-Path $appDir 'app\src\main'
+$javaDir = Join-Path $mainDir ("java\" + $PackageId.Replace('.', '\'))
+
+# --- AndroidManifest.xml -----------------------------------------------------
+$manifestPath = Join-Path $mainDir 'AndroidManifest.xml'
+$manifest = [System.IO.File]::ReadAllText($manifestPath)
+$manifest = Replace-Once $manifest '<uses-permission android:name="android.permission.VIBRATE" />' @'
+<uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Erinnerungen: Laufzeit-Dialog erst beim Einschalten (LichtBridge). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+'@.TrimEnd() 'VIBRATE-Berechtigung'
+# Ab targetSdk 30 sieht eine App den Sprachdienst nur, wenn sie ihn in <queries> nennt.
+$manifest = Replace-Once $manifest '    <application' @'
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
+    <application
+'@.TrimEnd() 'application-Tag'
+$manifest = Replace-Once $manifest '</activity>' @'
+</activity>
+
+        <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+'@.TrimEnd() '</activity>'
+if ($manifest.IndexOf('android.permission.INTERNET') -ge 0) {
+    throw "INTERNET-Berechtigung im Manifest - Lichtblick soll offline bleiben."
+}
+Write-TextNoBom -Path $manifestPath -Content $manifest
+
+# --- Java-Quellen ------------------------------------------------------------
+foreach ($f in 'LichtBridge', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
+    $src = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "android-src\$f.java"))
+    $src = Replace-Once $src 'package __PACKAGE__;' "package $PackageId;" "package-Platzhalter in $f"
+    Write-TextNoBom -Path (Join-Path $javaDir "$f.java") -Content $src
+}
+
+# --- MainActivity.java -------------------------------------------------------
+$mainActivityPath = Join-Path $javaDir 'MainActivity.java'
+$java = [System.IO.File]::ReadAllText($mainActivityPath)
+
+$java = Replace-Once $java 'webView.setWebViewClient(new LocalWebViewClient());' @'
+webView.setWebViewClient(new LocalWebViewClient());
+
+        // Native Bruecke: siehe lichtblick\android-src\LichtBridge.java.
+        bridge = new LichtBridge(this, webView);
+        webView.addJavascriptInterface(bridge, "LbAndroid");
+        bridge.takeIntent(getIntent(), false);
+        // Alarme gehen bei App-Updates verloren: bei jedem Start neu planen.
+        ReminderScheduler.scheduleAll(this);
+'@.TrimEnd() 'setWebViewClient'
+
+$java = Replace-Once $java '    /** Haelt lokale Seiten im WebView' @'
+    // ---- Native Bruecke (eingefuegt von lichtblick\build.ps1) ----------
+    private LichtBridge bridge;
+
+    @SuppressWarnings("deprecation")
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (bridge != null) bridge.onResult(requestCode, resultCode, data);
+    }
+
+    // launchMode singleTop: Tipp auf eine Erinnerung bei laufender App.
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (bridge != null) bridge.takeIntent(intent, true);
+    }
+
+    /** Haelt lokale Seiten im WebView
+'@ 'LocalWebViewClient-Kommentar'
+
+Write-TextNoBom -Path $mainActivityPath -Content $java
+Write-Host "  [ok] Bruecke, Erinnerungen und Diktat eingebaut" -ForegroundColor Green
+
+$buildArgs = @{ App = $AppName }
+if ($Release) { $buildArgs.Release = $true }
+if ($Install) { $buildArgs.Install = $true }
+& "$ApkBuilder\build-apk.ps1" @buildArgs
+
+if ($Release) {
+    $latest = Get-ChildItem (Join-Path $ApkBuilder 'out') -Filter "$AppName-release-*.apk" |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $latest) { throw "Keine Release-APK in apk-builder\out gefunden" }
+    $dist = Join-Path $ProjectRoot 'dist'
+    if (-not (Test-Path $dist)) { New-Item -ItemType Directory -Path $dist | Out-Null }
+    Get-ChildItem $dist -Filter 'lichtblick-*.apk' | Remove-Item -Force
+    $target = Join-Path $dist "lichtblick-$VersionName.apk"
+    Copy-Item $latest.FullName $target -Force
+    Write-Host "  [ok] $target" -ForegroundColor Green
+}
