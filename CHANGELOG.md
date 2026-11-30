@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.1 (code 2), 2026-11-30
+
+- **Sprechmodus** („🎙 Per Sprache durchgehen“ oben in jeder Runde): liest
+  die Fragen vor und füllt die Antworten per Sprache aus, z. B. im Auto.
+  Skalen als Zahl, Gefühle aus der Wortliste, Listen und Lichtblicke Punkt
+  für Punkt (mit „Warum?“), WOOP in vier Fragen, Kopf frei zum Schluss.
+  Schon Ausgefülltes wird übersprungen, das Foto bleibt fürs Antippen.
+  Befehle: „weiter“, „nochmal“, „stopp“; lange Antworten enden mit einer
+  Pause oder „fertig“. Bildschirm bleibt dabei an.
+- Sprach-Brücke aus dem Sorgenkompass übernommen (Zuhören ohne
+  Google-Dialog, beste deutsche Stimme, „Jetzt sprechen“ mit Ton, sobald das
+  Mikrofon offen ist). Neue Berechtigung: Mikrofon (Abfrage beim ersten
+  Einsatz). Das Diktat an den Feldern bleibt wie bisher.
+
 ## v1.0 (code 1), 2026-11-28
 
 Erste Version.

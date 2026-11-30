@@ -119,6 +119,16 @@ textarea.mono { height: 150px; font: 12px/1.4 monospace; }
 #toast[hidden] { display: none; }
 .foot { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
 .about p { margin: 8px 0; } .about h3 { font-size: 16px; margin: 16px 0 4px; } .about li { margin: 4px 0; }
+/* Sprechmodus */
+#talk { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab)); }
+#talk .t-in { width: 100%; max-width: 520px; text-align: center; }
+#t-q { font-size: 1.45em; line-height: 1.3; margin: 18px 0 14px; }
+#t-state { color: var(--muted); margin-bottom: 10px; }
+#talk.listen #t-state { color: var(--good); font-weight: 700; }
+#t-last { min-height: 3.2em; margin-bottom: 18px; }
+#talk .tb { display: flex; gap: 10px; }
+#talk .tb button { flex: 1; padding: 18px 10px; font-size: 1.1em; }
+#talk .t-help { margin-top: 14px; }
 </style>
 </head>
 <body>
@@ -512,6 +522,222 @@ const Voice = (() => {
   };
 })();
 
+// ---------------------------------------------------------------- Sprechmodus
+// Liest die Fragen einer Runde vor und fuellt die Antworten per Sprache aus,
+// z. B. im Auto. Handy: window.LbVoice (android-src/VoiceBridge.java, Kopie aus
+// dem Sorgenkompass: Zuhoeren ohne Google-Dialog, Vorlesen mit der besten
+// deutschen Stimme). Browser: Web Speech API. Test: window.LB_FAKE_VOICE
+// (Antworten, '' = Stille), gesprochene Saetze landen in window.LB_SPOKEN;
+// lange Antworten hoeren im Test nur mit LB_FAKE_CONT weiter.
+const TALK = window.LbVoice;
+const Talk = (() => {
+  let seq = 1, rec = null; const waits = {};
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  window.lbSpeech = (id, kind, text, alts) => {
+    if (kind === 'partial') { if (waits[id] && Talk.onPartial) Talk.onPartial(text); return; }
+    if (kind === 'ready') { if (waits[id] && Talk.onReady) Talk.onReady(); return; }
+    const w = waits[id]; if (w) { delete waits[id]; w({ kind, text: text || '', alts: Array.isArray(alts) ? alts : [] }); }
+  };
+  const wait = id => new Promise(res => { waits[id] = res; });
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  return {
+    onPartial: null, onReady: null,
+    fake: () => Array.isArray(window.LB_FAKE_VOICE),
+    can() { return this.fake() || !!TALK || (!!SR && !!window.speechSynthesis); },
+    awake(on) { if (TALK && TALK.keepAwake) try { TALK.keepAwake(!!on); } catch (e) {} },
+    async speak(text) {
+      if (this.fake()) { (window.LB_SPOKEN = window.LB_SPOKEN || []).push(text); return { kind: 'spoken' }; }
+      if (TALK) {
+        const id = seq++, p = wait(id);
+        for (let i = 0; i < 25; i++) { if (TALK.speak(text, id)) return p; await pause(200); }
+        delete waits[id]; return { kind: 'error' };
+      }
+      if (!window.speechSynthesis) return { kind: 'error' };
+      return new Promise(res => {
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE';
+        const v = speechSynthesis.getVoices().find(x => /^de/i.test(x.lang)); if (v) u.voice = v;
+        u.onend = () => res({ kind: 'spoken' }); u.onerror = () => res({ kind: 'error' });
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      });
+    },
+    // Ein Stueck bis zur naechsten Pause. cue: kurzer Ton, sobald das Mikrofon offen ist.
+    async listen(cue) {
+      if (this.fake()) { if (this.onReady) this.onReady(); const a = window.LB_FAKE_VOICE.shift(); return a ? { kind: 'heard', text: a, alts: [a] } : { kind: 'none', text: '', alts: [] }; }
+      if (TALK) { const id = seq++, p = wait(id); TALK.listenWith(id, '', !!cue); return p; }
+      if (!SR) return { kind: 'unavailable', text: '', alts: [] };
+      return new Promise(res => {
+        let got = '', done = false; rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.maxAlternatives = 3;
+        rec.onstart = () => { if (Talk.onReady) Talk.onReady(); };
+        rec.onresult = ev => { const r = ev.results[ev.results.length - 1]; if (r.isFinal) got = r[0].transcript; else if (Talk.onPartial) Talk.onPartial(r[0].transcript); };
+        rec.onerror = ev => { if (!done) { done = true; res({ kind: ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'unavailable' : 'none', text: '', alts: [] }); } };
+        rec.onend = () => { if (!done) { done = true; res(got ? { kind: 'heard', text: got, alts: [got] } : { kind: 'none', text: '', alts: [] }); } };
+        try { rec.start(); } catch (e) { done = true; res({ kind: 'unavailable', text: '', alts: [] }); }
+      });
+    },
+    stop() {
+      if (TALK) { try { TALK.stopSpeaking(); TALK.stopListening(); } catch (e) {} } else if (window.speechSynthesis) speechSynthesis.cancel();
+      if (rec) try { rec.abort(); } catch (e) {}
+      Object.keys(waits).forEach(id => window.lbSpeech(+id, 'stopped', ''));
+    }
+  };
+})();
+// Reine Helfer (Selbsttest)
+const NUM_WORDS = { eins: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, 'fünf': 5, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
+function parseScore(t) {
+  const s = String(t || '').toLowerCase(), m = s.match(/(^|\D)(10|[1-9])(?!\d)/);
+  if (m) return +m[2];
+  const w = s.split(/[^a-zäöüß]+/).find(x => NUM_WORDS[x]); return w ? NUM_WORDS[w] : null;
+}
+// Befehl nur, wenn die ganze Aeusserung der Befehl ist ("weiter so im Job" ist Inhalt).
+function talkCmd(t) {
+  const s = String(t || '').toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(stopp|stop|beenden|abbrechen|aufhören|schluss)$/.test(s)) return 'stop';
+  if (/^(weiter|überspringen|nächste|nächste frage|nichts|nein|nö|weiß nicht|keine ahnung|skip)$/.test(s)) return 'skip';
+  if (/^(wiederholen|nochmal|noch mal|noch einmal|wie bitte)$/.test(s)) return 'repeat';
+  return null;
+}
+// "… fertig" am Ende beendet eine lange Antwort.
+function endMark(t) {
+  const s = String(t || '').trim(), m = /(^|\s)(fertig|das war's|das wars)[.!]?$/i.exec(s);
+  return m ? { text: s.slice(0, m.index).trim().replace(/[,;]$/, ''), end: true } : { text: s, end: false };
+}
+function matchFeelings(t) {
+  const s = String(t || '').toLowerCase();
+  return FEELINGS.map(w => ({ w, i: s.indexOf(w.toLowerCase()) })).filter(x => x.i >= 0).sort((a, b) => a.i - b.i).slice(0, 3).map(x => x.w);
+}
+const T = { on: false, acc: '', skipReq: false };
+const tSet = (id, txt) => { const e = $(id); if (e) e.textContent = txt; };
+async function tSay(text) { if (!T.on) return; tSet('t-state', 'Ich lese vor …'); await Talk.speak(text); }
+async function tHear(cont) {
+  const box = $('talk');
+  // Erst "Moment", dann "Jetzt sprechen" mit kurzem Ton, wenn das Mikrofon wirklich offen ist.
+  tSet('t-state', cont ? 'Ich höre weiter zu … „fertig“ beendet die Antwort' : 'Einen Moment …');
+  Talk.onReady = () => { Talk.onReady = null; if (!cont) tSet('t-state', 'Jetzt sprechen …'); if (box) box.classList.add('listen'); };
+  Talk.onPartial = t => tSet('t-last', (T.acc ? T.acc + ' ' : '') + t + ' …');
+  const r = await Talk.listen(!cont);
+  Talk.onPartial = null; Talk.onReady = null; if (box) box.classList.remove('listen');
+  if (!T.on) return { cmd: 'stop' };
+  if (T.skipReq) { T.skipReq = false; return { cmd: 'skip' }; }
+  if (r.kind === 'unavailable') { stopTalk(); toast('Spracheingabe ist auf diesem Gerät nicht verfügbar.'); return { cmd: 'stop' }; }
+  return r;
+}
+// Frage stellen. long: freie Antwort ueber mehrere Pausen hinweg.
+async function tAsk(q, long) {
+  let pre = '';
+  for (let tries = 0; tries < 3; tries++) {
+    if (!T.on) return { cmd: 'stop' };
+    tSet('t-q', q); tSet('t-last', ''); await tSay(pre + q);
+    if (!T.on) return { cmd: 'stop' };
+    if (T.skipReq) { T.skipReq = false; return { cmd: 'skip' }; }
+    const r = await tHear(false);
+    if (r.cmd) return r;
+    if (r.kind === 'heard') {
+      const c = talkCmd(r.text);
+      if (c === 'repeat') { pre = ''; continue; }
+      if (c) return { cmd: c };
+      if (!long) { tSet('t-last', '„' + r.text + '“'); return { text: r.text }; }
+      return tLong(r.text);
+    }
+    if (tries >= 1) return { cmd: 'skip' };
+    pre = 'Ich habe nichts gehört. ';
+  }
+  return { cmd: 'skip' };
+}
+async function tLong(first) {
+  let m = endMark(first); const parts = m.text ? [m.text] : [];
+  T.acc = parts.join(' '); tSet('t-last', '„' + T.acc + '“');
+  const cont = !Talk.fake() || window.LB_FAKE_CONT;
+  for (let i = 1; !m.end && cont && i < 8; i++) {
+    const r = await tHear(true);
+    if (r.cmd === 'stop') { T.acc = ''; return r; }
+    if (r.cmd || r.kind !== 'heard') break;            // Stille oder Knopf: Antwort ist fertig
+    const c = talkCmd(r.text);
+    if (c === 'skip') break;
+    if (c === 'stop') { T.acc = ''; return { cmd: 'stop' }; }
+    m = endMark(r.text); if (m.text) parts.push(m.text);
+    T.acc = parts.join(' '); tSet('t-last', '„' + T.acc + '“');
+  }
+  T.acc = '';
+  return parts.length ? { text: parts.join(' ') } : { cmd: 'skip' };
+}
+const ORD = ['Erstens', 'Zweitens', 'Drittens'];
+// Ein Feld per Sprache ausfuellen. Schon Ausgefuelltes wird uebersprungen.
+// Liefert 'stop', wenn der Sprechmodus enden soll.
+async function talkField(k, d) {
+  const f = FIELDS[k], v = d[k];
+  // Ein Teilfeld fragen; liefert null, 'skip' oder 'stop'.
+  const sub = async (p, q, long) => {
+    if (filled(getPath(d, p))) return null;
+    const a = await tAsk(q, long !== false); if (a.cmd) return a.cmd;
+    setPath(d, p, appendText(getPath(d, p), a.text)); save(); return null;
+  };
+  const items = async (base, n, q, why) => {
+    for (let i = 0; i < n; i++) {
+      const r = await sub(base + '.' + i + (why ? '.t' : ''), q(i)); if (r === 'stop') return 'stop'; if (r === 'skip') return;
+      if (why && (why.all || i === 0) && filled(getPath(d, base + '.' + i + '.t'))) { const w = await sub(base + '.' + i + '.why', why.q); if (w === 'stop') return 'stop'; }
+    }
+  };
+  switch (f.t) {
+    case 'score': {
+      if (typeof v === 'number') return;
+      for (let i = 0; i < 2; i++) {
+        const a = await tAsk(f.label + (i ? ' Bitte nur eine Zahl von eins bis zehn.' : ' Von eins bis zehn.'), false);
+        if (a.cmd === 'stop') return 'stop'; if (a.cmd) return;
+        const n = parseScore(a.text); if (n) { d[k] = n; save(); tSet('t-last', f.short + ': ' + n); return; }
+      }
+      return;
+    }
+    case 'feel': {
+      if (filled(v)) return;
+      const a = await tAsk(f.label + ' Bis zu drei Wörter, zum Beispiel ruhig, fokussiert oder mutig.', false);
+      if (a.cmd === 'stop') return 'stop'; if (a.cmd) return;
+      const got = matchFeelings(a.text);
+      if (got.length) { d.feel = got; save(); tSet('t-last', got.join(', ')); }
+      else await tSay('Das kenne ich nicht als Wort aus der Liste. Du kannst es später antippen.');
+      return;
+    }
+    case 'text': return (await sub(k, f.label)) === 'stop' ? 'stop' : undefined;
+    case 'aff': return (await sub(k, f.label + ' Fang mit „Ich bin“ an.')) === 'stop' ? 'stop' : undefined;
+    case 'free': return (await sub(k, 'Kopf frei: Willst du noch etwas loswerden? Sonst sag weiter.')) === 'stop' ? 'stop' : undefined;
+    case 'list': return items(k, f.n, i => (i ? '' : f.label + '. ') + ORD[i] + '?');
+    case 'grat': return items(k, 3, i => { const it = (v || [])[i] || {}, p = GRAT_PROMPTS[it.p]; return (i ? '' : f.label + ' ') + ORD[i] + (p ? '. ' + p : '.'); }, { q: 'Warum genau?' });
+    case 'good': return items(k, 3, i => (i ? '' : 'Drei Lichtblicke heute. ') + ORD[i] + ': Was war gut?', { q: 'Wie kam es dazu?', all: true });
+    case 'woop': {
+      for (const [p, q] of [['woop.w', 'WOOP. Dein Wunsch: Was willst du heute erreichen?'], ['woop.o', 'Wie ist es, wenn es klappt?'], ['woop.ob', 'Was in dir könnte dich bremsen?'], ['woop.plan', 'Dein Plan: Wenn das Hindernis kommt, dann was?']]) {
+        const r = await sub(p, q); if (r === 'stop') return 'stop'; if (r === 'skip') return;
+      }
+      return;
+    }
+  }
+}
+async function startTalk(r, date) {
+  if (T.on) return null;
+  const rd = ensureRound(date, r, date === today() ? modeSel[r] : null); save();
+  T.on = true; T.skipReq = false; T.acc = '';
+  const el = document.createElement('div'); el.id = 'talk';
+  el.innerHTML = '<div class="t-in"><div class="small muted" id="t-head"></div><div id="t-q"></div><div id="t-state"></div><div id="t-last"></div>' +
+    '<div class="tb"><button id="t-skip">Weiter</button><button id="t-stop">Beenden</button></div>' +
+    '<div class="small muted t-help">Du kannst sagen: „weiter“, „nochmal“, „stopp“. Lange Antworten enden mit einer Pause oder „fertig“.</div></div>';
+  document.body.appendChild(el);
+  $('t-skip').onclick = () => { T.skipReq = true; Talk.stop(); };
+  $('t-stop').onclick = () => stopTalk();
+  tSet('t-head', (r === 'm' ? '☀ Morgen' : '☾ Abend') + ' · ' + MODES[rd.mode].name + ' · per Sprache');
+  Talk.awake(true);
+  const fs = fieldsOf(r, rd.mode).filter(k => FIELDS[k].t !== 'photo');
+  let stopped = false;
+  await tSay(r === 'm' ? 'Guten Morgen. Wir gehen deine Morgenrunde durch.' : 'Wir gehen deine Abendrunde durch.');
+  for (const k of fs) {
+    if (!T.on || await talkField(k, rd.data) === 'stop' || !T.on) { stopped = true; break; }
+  }
+  if (!stopped) await tSay(r === 'm' ? 'Danke. Hab einen guten Tag.' : 'Danke. Schlaf gut.');
+  stopTalk();
+  render();
+  if (!stopped) finishRound(r, date);
+  return { stopped };
+}
+function stopTalk() { T.on = false; Talk.stop(); Talk.awake(false); const el = $('talk'); if (el) el.remove(); }
+window.addEventListener('hashchange', () => { if (T.on) stopTalk(); });
+
 // ---------------------------------------------------------------- Bruecke: Dateien, Kopieren, Erinnerungen
 // Datei waehlen: nativ LbAndroid.pickFile(mime) -> window.lbFileReady(), im
 // Browser ueber das versteckte <input type=file>. Liefert {name, mime, b64}.
@@ -823,7 +1049,8 @@ function viewRound(v, r, date) {
   const ui = viewRound.ui && viewRound.ui.key === r + date ? viewRound.ui : (viewRound.ui = { key: r + date });
   setTitle((isM ? '☀ Morgen' : '☾ Abend') + (date === today() ? '' : ' · ' + dLong(date)));
   const fs = fieldsOf(r, rd.mode), d = rd.data;
-  let h = '<div class="card" style="padding-bottom:10px">' + modeChips(rd.mode, 'data-mode') + '<div class="prog"><i id="prog" style="width:0"></i></div><div class="small muted" id="progt"></div></div>';
+  let h = '<div class="card" style="padding-bottom:10px">' + modeChips(rd.mode, 'data-mode') + '<div class="prog"><i id="prog" style="width:0"></i></div><div class="small muted" id="progt"></div>' +
+    (Talk.can() ? '<button class="block" id="t-start">🎙 Per Sprache durchgehen</button>' : '') + '</div>';
   // Aufeinanderfolgende Skalen in eine Karte
   for (let i = 0; i < fs.length; i++) {
     const k = fs[i];
@@ -873,6 +1100,7 @@ function viewRound(v, r, date) {
       });
     }
     else if (b.id === 'done') finishRound(r, date);
+    else if (b.id === 't-start') startTalk(r, date);
   };
 }
 function renderPhotoBox(date) {
@@ -1303,12 +1531,34 @@ function lbTests() {
   ok('filled', !filled({ grat: [{ p: 3 }, {}] }) && filled({ grat: [{ t: 'x' }] }) && filled(0) && !filled('  '));
   ok('Zitate kurz genug', QUOTES.every(q => q.t.length <= 240 && q.a));
   ok('Genug Leitfragen', GRAT_PROMPTS.length >= 36 && new Set(GRAT_PROMPTS).size === GRAT_PROMPTS.length);
+  // Sprechmodus
+  ok('Zahl aus Sprache', parseScore('7') === 7 && parseScore('eine Sieben') === 7 && parseScore('zehn') === 10 && parseScore('8 von 10') === 8 && parseScore('so mittel') === null && parseScore('15') === null);
+  ok('Befehle nur als ganze Äußerung', talkCmd('Weiter.') === 'skip' && talkCmd('Stopp!') === 'stop' && talkCmd('noch mal') === 'repeat' && talkCmd('weiter so im Job') === null && talkCmd('nein') === 'skip');
+  ok('„fertig“ beendet die Antwort', JSON.stringify(endMark('Früher ins Bett, fertig')) === '{"text":"Früher ins Bett","end":true}' && endMark('Ich bin fertig mit der Arbeit gewesen').end === false);
+  ok('Gefühle aus Sprache, Reihenfolge wie gesagt', matchFeelings('klar und ruhig, auch mutig und stark').join() === 'Klar,Ruhig,Mutig');
   const fails = out.filter(l => l.startsWith('FAIL')).length;
   console.log(out.join('\n'));
   console.log((fails ? fails + ' FEHLER' : 'Alles OK') + ' (' + (out.length - fails) + '/' + out.length + ')');
   return { ok: !fails, passed: out.length - fails, total: out.length, lines: out };
 }
 window.lbTests = lbTests;
+// Spielt eine kurze Abendrunde im Sprechmodus mit simulierten Antworten durch
+// (an einem Testdatum, wird danach geloescht).
+window.lbTalkTest = async function () {
+  const date = '2020-01-06';
+  delete db.days[date]; ensureRound(date, 'e', 'kurz'); save();
+  window.LB_SPOKEN = [];
+  window.LB_FAKE_VOICE = ['Sonne beim Frühstück', 'weil ich früh aufgestanden bin', 'weiter', 'Früher ins Bett, fertig', 'nein'];
+  const res = await startTalk('e', date);
+  const d = db.days[date].e.data, out = { res, good0: d.good && d.good[0], good1: d.good && d.good[1], better: d.better, free: d.free, done: db.days[date].e.done, left: window.LB_FAKE_VOICE.length, overlay: !!$('talk'), spoken: window.LB_SPOKEN.length };
+  // Skala: erst unklar, dann eine Zahl
+  T.on = true; window.LB_FAKE_VOICE = ['ganz okay', 'eine Sieben']; const sd = {}; await talkField('eMood', sd); T.on = false;
+  out.score = sd.eMood;
+  closeModal(); delete db.days[date]; save(); delete window.LB_FAKE_VOICE;
+  out.ok = !res.stopped && out.good0 && out.good0.t === 'Sonne beim Frühstück' && out.good0.why === 'Weil ich früh aufgestanden bin' && !filled(out.good1) &&
+    out.better === 'Früher ins Bett' && !filled(out.free) && out.done && out.left === 0 && !out.overlay && out.score === 7;
+  return out;
+};
 
 // ---------------------------------------------------------------- Start
 applyReminders();

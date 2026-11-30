@@ -22,8 +22,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.0',
-    [int]$VersionCode = 1,
+    [string]$VersionName = '1.1',
+    [int]$VersionCode = 2,
     [switch]$Release,
     [switch]$Install
 )
@@ -68,12 +68,20 @@ $manifest = Replace-Once $manifest '<uses-permission android:name="android.permi
     <!-- Erinnerungen: Laufzeit-Dialog erst beim Einschalten (LichtBridge). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Sprechmodus: Zuhoeren ohne Google-Dialog (VoiceBridge). Dialog erst beim ersten Einsatz. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 '@.TrimEnd() 'VIBRATE-Berechtigung'
 # Ab targetSdk 30 sieht eine App den Sprachdienst nur, wenn sie ihn in <queries> nennt.
 $manifest = Replace-Once $manifest '    <application' @'
     <queries>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -96,7 +104,7 @@ if ($manifest.IndexOf('android.permission.INTERNET') -ge 0) {
 Write-TextNoBom -Path $manifestPath -Content $manifest
 
 # --- Java-Quellen ------------------------------------------------------------
-foreach ($f in 'LichtBridge', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
+foreach ($f in 'LichtBridge', 'VoiceBridge', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
     $src = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "android-src\$f.java"))
     $src = Replace-Once $src 'package __PACKAGE__;' "package $PackageId;" "package-Platzhalter in $f"
     Write-TextNoBom -Path (Join-Path $javaDir "$f.java") -Content $src
@@ -112,6 +120,9 @@ webView.setWebViewClient(new LocalWebViewClient());
         // Native Bruecke: siehe lichtblick\android-src\LichtBridge.java.
         bridge = new LichtBridge(this, webView);
         webView.addJavascriptInterface(bridge, "LbAndroid");
+        // Sprechmodus: siehe lichtblick\android-src\VoiceBridge.java.
+        voice = new VoiceBridge(this, webView);
+        webView.addJavascriptInterface(voice, "LbVoice");
         bridge.takeIntent(getIntent(), false);
         // Alarme gehen bei App-Updates verloren: bei jedem Start neu planen.
         ReminderScheduler.scheduleAll(this);
@@ -120,12 +131,27 @@ webView.setWebViewClient(new LocalWebViewClient());
 $java = Replace-Once $java '    /** Haelt lokale Seiten im WebView' @'
     // ---- Native Bruecke (eingefuegt von lichtblick\build.ps1) ----------
     private LichtBridge bridge;
+    private VoiceBridge voice;
 
     @SuppressWarnings("deprecation")
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (bridge != null) bridge.onResult(requestCode, resultCode, data);
+        if (voice != null) voice.onResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (voice != null) voice.onPermission(requestCode, grantResults);
+    }
+
+    // Stimme und Spracherkennung wieder freigeben.
+    @Override
+    protected void onDestroy() {
+        if (voice != null) voice.shutdown();
+        super.onDestroy();
     }
 
     // launchMode singleTop: Tipp auf eine Erinnerung bei laufender App.
@@ -140,7 +166,7 @@ $java = Replace-Once $java '    /** Haelt lokale Seiten im WebView' @'
 '@ 'LocalWebViewClient-Kommentar'
 
 Write-TextNoBom -Path $mainActivityPath -Content $java
-Write-Host "  [ok] Bruecke, Erinnerungen und Diktat eingebaut" -ForegroundColor Green
+Write-Host "  [ok] Bruecke, Erinnerungen, Diktat und Sprechmodus eingebaut" -ForegroundColor Green
 
 $buildArgs = @{ App = $AppName }
 if ($Release) { $buildArgs.Release = $true }

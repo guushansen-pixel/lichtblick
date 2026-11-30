@@ -15,6 +15,8 @@ Kein Bundler, kein Build-Step. Testserver `node tools/serve.mjs` (Port
 `http://localhost:8240/web/`. `?debug=1` führt den Selbsttest aus (Zeile auf
 der Startseite, auch per `lbTests()` in der Konsole). Er muss komplett OK
 zeigen. Diktat im Test: `window.LB_FAKE_VOICE = ['Antwort', …]`.
+`await lbTalkTest()` spielt eine kurze Abendrunde im Sprechmodus mit
+simulierten Antworten durch (Testdatum 2020-01-06, wird danach gelöscht).
 
 APK bauen nur über den Wrapper (hängt die native Brücke an):
 
@@ -55,3 +57,14 @@ zurück). Release-APK gebaut und am 2026-11-28 auf den Pixel installiert. Am Ger
 
 Am Gerät noch offen: Erinnerungen (Berechtigungsdialog, Zustellung,
 Neustart, Tipp öffnet die richtige Runde) und Icon.
+
+v1.1 (code 2, 2026-11-30): Sprechmodus (`startTalk`, `talkField`,
+`tAsk`/`tLong`, Helfer `parseScore`, `talkCmd`, `endMark`,
+`matchFeelings`), Idee aus dem App-Vergleich. Brücke
+`android-src/VoiceBridge.java` als `window.LbVoice` ist eine Kopie aus dem
+Sorgenkompass (Rückruf `window.lbSpeech`, Request-Codes 4871/4872 wegen
+LichtBridge, plus `keepAwake`); Änderungen in beiden Apps nachziehen. Das
+Diktat an den Feldern läuft weiter über `LbAndroid.listen` (Google-Dialog,
+am Gerät bestätigt). Neue Felder brauchen einen Fall in `talkField`.
+Selbsttest 38/38, `lbTalkTest` grün, Sprechansicht im Browser angesehen.
+**Am Gerät offen:** Mikrofon-Abfrage, Stimme, Ablauf einer ganzen Runde.
