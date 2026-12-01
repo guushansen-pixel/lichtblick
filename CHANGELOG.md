@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 (code 4) – 2026-12-01
+
+- Thorsten wird nicht mehr beim App-Start vorgeladen (Sprache ist optional,
+  Daniels Hinweis), sondern beim ersten Satz im Sprechmodus (~0,5 s).
+
 ## 1.2 (code 3) – 2026-12-01
 
 - **Eingebaute Stimme „Thorsten“** (Piper, CC0) über sherpa-onnx 1.13.8 im

@@ -85,7 +85,7 @@ public class VoiceBridge {
         activity.runOnUiThread(this::initTts);
         if (ThorstenVoice.installed(activity)) {
             thorsten = new ThorstenVoice(activity, (id, kind) -> emit(id, kind, "", null));
-            thorsten.warmUp();
+            // kein Vorladen: Sprache ist in Lichtblick optional, Thorsten laedt beim ersten Satz (~0,5 s)
         }
     }
 
