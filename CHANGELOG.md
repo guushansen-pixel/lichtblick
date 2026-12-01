@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2 (code 3) – 2026-12-01
+
+- **Eingebaute Stimme „Thorsten“** (Piper, CC0) über sherpa-onnx 1.13.8 im
+  Sprechmodus, komplett offline; Lichtblick hat keine Stimmwahl, „automatisch“
+  nimmt Thorsten. `android-src/ThorstenVoice.java` ist eine Kopie aus dem
+  Sorgenkompass (meldet „spoken“ erst nach Abspielende). Stimmdateien aus
+  `../second-brain/android-tts`. APK nur arm64, APKs nicht mehr im Repo.
+
 ## v1.1 (code 2), 2026-11-30
 
 - **Sprechmodus** („🎙 Per Sprache durchgehen“ oben in jeder Runde): liest

@@ -68,3 +68,8 @@ Diktat an den Feldern läuft weiter über `LbAndroid.listen` (Google-Dialog,
 am Gerät bestätigt). Neue Felder brauchen einen Fall in `talkField`.
 Selbsttest 38/38, `lbTalkTest` grün, Sprechansicht im Browser angesehen.
 **Am Gerät offen:** Mikrofon-Abfrage, Stimme, Ablauf einer ganzen Runde.
+
+v1.2 (code 3, 2026-12-01): Stimme Thorsten im Sprechmodus (`ThorstenVoice.java`,
+Kopie aus `../sorgen-kompass`; Änderungen dort nachziehen). Build holt AAR +
+Stimme aus `../second-brain/android-tts`; sherpa-onnx nicht auf 2.x heben.
+APKs nicht mehr im Repo. Am Gerät ungetestet.

@@ -64,6 +64,8 @@ public class VoiceBridge {
     private final Activity activity;
     private final WebView webView;
     private TextToSpeech tts = null;
+    /** Eingebaute Stimme (ThorstenVoice.java); "thorsten" oder "" (automatisch) waehlen sie. */
+    private ThorstenVoice thorsten = null;
     private volatile boolean ttsReady = false;
     private String wantVoice = "";
     private float wantRate = 1.0f, wantPitch = 1.0f;
@@ -81,7 +83,13 @@ public class VoiceBridge {
         this.activity = activity;
         this.webView = webView;
         activity.runOnUiThread(this::initTts);
+        if (ThorstenVoice.installed(activity)) {
+            thorsten = new ThorstenVoice(activity, (id, kind) -> emit(id, kind, "", null));
+            thorsten.warmUp();
+        }
     }
+
+    private boolean useThorsten() { return thorsten != null && (wantVoice.isEmpty() || "thorsten".equals(wantVoice)); }
 
     private void emit(int id, String kind, String text, JSONArray alts) {
         final String call = "window.lbSpeech && window.lbSpeech(" + id + ",'" + kind + "',"
@@ -156,6 +164,11 @@ public class VoiceBridge {
 
     @JavascriptInterface
     public boolean speak(final String text, final int id) {
+        if (useThorsten()) {
+            if (tts != null) activity.runOnUiThread(() -> { if (tts != null) tts.stop(); });
+            thorsten.speak(id, text, wantRate);
+            return true;
+        }
         if (tts == null || !ttsReady) {
             activity.runOnUiThread(this::initTts);
             return false;
@@ -169,6 +182,7 @@ public class VoiceBridge {
 
     @JavascriptInterface
     public void stopSpeaking() {
+        if (thorsten != null) thorsten.stop();
         activity.runOnUiThread(() -> { if (tts != null) tts.stop(); });
     }
 
@@ -176,6 +190,14 @@ public class VoiceBridge {
     @JavascriptInterface
     public String voices() {
         JSONArray a = new JSONArray();
+        if (thorsten != null) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("name", "thorsten"); o.put("loc", "de-DE"); o.put("quality", 500); o.put("net", false);
+                o.put("cur", useThorsten());
+                a.put(o);
+            } catch (Exception ignored) { }
+        }
         if (tts == null || !ttsReady) return a.toString();
         try {
             Voice cur = tts.getVoice();

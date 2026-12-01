@@ -22,8 +22,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.1',
-    [int]$VersionCode = 2,
+    [string]$VersionName = '1.2',
+    [int]$VersionCode = 3,
     [switch]$Release,
     [switch]$Install
 )
@@ -103,8 +103,41 @@ if ($manifest.IndexOf('android.permission.INTERNET') -ge 0) {
 }
 Write-TextNoBom -Path $manifestPath -Content $manifest
 
+# --- Eingebaute Stimme Thorsten (seit v1.2) ----------------------------------
+# sherpa-onnx 1.13.8 (Apache-2.0) + Piper-Stimme de_DE-thorsten-medium (CC0),
+# dieselben Dateien wie in Fundus: ..\second-brain\android-tts (gitignored,
+# dort einmalig 'node tools\fetch-voice.mjs'). NICHT auf sherpa-onnx 2.x heben:
+# dort fehlt espeak-ng (deutsche Aussprache).
+$ttsSrc = Join-Path $ProjectRoot '..\second-brain\android-tts'
+$aar = Join-Path $ttsSrc 'sherpa-onnx-1.13.8.aar'
+$voiceDir = Join-Path $ttsSrc 'voice'
+if (-not (Test-Path $aar) -or -not (Test-Path (Join-Path $voiceDir 'de_DE-thorsten-medium.onnx'))) {
+    throw "Stimme fehlt - in ..\second-brain 'node tools\fetch-voice.mjs' ausfuehren"
+}
+$libs = Join-Path $appDir 'app\libs'
+if (-not (Test-Path $libs)) { New-Item -ItemType Directory -Path $libs | Out-Null }
+Copy-Item $aar $libs -Force
+$ttsDst = Join-Path $mainDir 'assets\tts'
+if (Test-Path $ttsDst) { Remove-Item $ttsDst -Recurse -Force }
+New-Item -ItemType Directory -Path $ttsDst | Out-Null
+foreach ($f in 'de_DE-thorsten-medium.onnx', 'tokens.txt', 'MODEL_CARD') { Copy-Item (Join-Path $voiceDir $f) $ttsDst -Force }
+Copy-Item (Join-Path $voiceDir 'espeak-ng-data') $ttsDst -Recurse -Force
+$gradlePath = Join-Path $appDir 'app\build.gradle.kts'
+$gradle = [System.IO.File]::ReadAllText($gradlePath)
+$gradle = Replace-Once $gradle 'dependencies {' @'
+// Stimme: Modell unkomprimiert, nur 64-Bit-ARM (Pixel)
+android.androidResources.noCompress += listOf("onnx")
+android.defaultConfig.ndk.abiFilters += listOf("arm64-v8a")
+
+dependencies {
+    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.0")
+'@.TrimEnd() 'dependencies-Block'
+Write-TextNoBom -Path $gradlePath -Content $gradle
+Write-Host "  [ok] Stimme Thorsten eingebunden" -ForegroundColor Green
+
 # --- Java-Quellen ------------------------------------------------------------
-foreach ($f in 'LichtBridge', 'VoiceBridge', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
+foreach ($f in 'LichtBridge', 'VoiceBridge', 'ThorstenVoice', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
     $src = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "android-src\$f.java"))
     $src = Replace-Once $src 'package __PACKAGE__;' "package $PackageId;" "package-Platzhalter in $f"
     Write-TextNoBom -Path (Join-Path $javaDir "$f.java") -Content $src
