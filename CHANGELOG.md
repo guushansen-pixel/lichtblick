@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4 (code 6) – 2026-12-02
+
+- **Eingebaute Spracherkennung als Standard** im Sprechmodus: Kroko-Zipformer Deutsch (Banafo, CC BY-SA 4.0) über sherpa-onnx 1.13.8, komplett offline – nach Daniels Pilot im Sorgenkompass 1.5 („klappt gut“). `android-src/KrokoListener.java` (Kopie von dort), Wahl per `setRecognizer`, cfg `recognizer` (Standard `kroko`), Einstellungen → „Spracherkennung“ (Eingebaut / Google). Modell aus `../second-brain/android-tts/asr-de`.
+
 ## 1.3 (code 5) – 2026-12-02
 
 - **Health-OS-Tagesbericht:** Lichtblick legt den heutigen Export beim Speichern still in HealthLogs Briefkasten (`android-src/HealthOsBridge.java`, Kopie aus `../health-logger`, `window.HealthOS.send`), 1,5 s verzögert, auch einmal beim Start. Ohne HealthLog passiert nichts. Der Wrapper bindet die Klasse ein und macht HealthLog per `<queries>` sichtbar. Inhalt: `exportText` des Tages – nur Zahlen, Stichworte nur, wenn in den Einstellungen so gewählt.

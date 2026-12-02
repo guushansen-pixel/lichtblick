@@ -22,8 +22,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.3',
-    [int]$VersionCode = 5,
+    [string]$VersionName = '1.4',
+    [int]$VersionCode = 6,
     [switch]$Release,
     [switch]$Install
 )
@@ -122,6 +122,13 @@ if (Test-Path $ttsDst) { Remove-Item $ttsDst -Recurse -Force }
 New-Item -ItemType Directory -Path $ttsDst | Out-Null
 foreach ($f in 'de_DE-thorsten-medium.onnx', 'tokens.txt', 'MODEL_CARD') { Copy-Item (Join-Path $voiceDir $f) $ttsDst -Force }
 Copy-Item (Join-Path $voiceDir 'espeak-ng-data') $ttsDst -Recurse -Force
+# Eingebaute Spracherkennung (seit v1.4): Kroko Deutsch Streaming (Banafo, CC BY-SA 4.0)
+$asrSrc = Join-Path $ttsSrc 'asr-de'
+if (-not (Test-Path (Join-Path $asrSrc 'encoder.onnx'))) { throw "Erkennungsmodell fehlt - in ..\second-brain 'node tools\fetch-voice.mjs' ausfuehren" }
+$asrDst = Join-Path $mainDir 'assets\asr'
+if (Test-Path $asrDst) { Remove-Item $asrDst -Recurse -Force }
+New-Item -ItemType Directory -Path $asrDst | Out-Null
+foreach ($f in 'encoder.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt') { Copy-Item (Join-Path $asrSrc $f) $asrDst -Force }
 $gradlePath = Join-Path $appDir 'app\build.gradle.kts'
 $gradle = [System.IO.File]::ReadAllText($gradlePath)
 $gradle = Replace-Once $gradle 'dependencies {' @'
@@ -137,7 +144,7 @@ Write-TextNoBom -Path $gradlePath -Content $gradle
 Write-Host "  [ok] Stimme Thorsten eingebunden" -ForegroundColor Green
 
 # --- Java-Quellen ------------------------------------------------------------
-foreach ($f in 'LichtBridge', 'VoiceBridge', 'ThorstenVoice', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
+foreach ($f in 'LichtBridge', 'VoiceBridge', 'ThorstenVoice', 'KrokoListener', 'ReminderScheduler', 'ReminderReceiver', 'BootReceiver') {
     $src = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "android-src\$f.java"))
     $src = Replace-Once $src 'package __PACKAGE__;' "package $PackageId;" "package-Platzhalter in $f"
     Write-TextNoBom -Path (Join-Path $javaDir "$f.java") -Content $src

@@ -563,6 +563,7 @@ const Talk = (() => {
     // Ein Stueck bis zur naechsten Pause. cue: kurzer Ton, sobald das Mikrofon offen ist.
     async listen(cue) {
       if (this.fake()) { if (this.onReady) this.onReady(); const a = window.LB_FAKE_VOICE.shift(); return a ? { kind: 'heard', text: a, alts: [a] } : { kind: 'none', text: '', alts: [] }; }
+      if (TALK && TALK.setRecognizer) try { TALK.setRecognizer(db.cfg.recognizer || 'kroko'); } catch (e) {}   // eingebaut ist Standard (seit 1.4)
       if (TALK) { const id = seq++, p = wait(id); TALK.listenWith(id, '', !!cue); return p; }
       if (!SR) return { kind: 'unavailable', text: '', alts: [] };
       return new Promise(res => {
@@ -1371,6 +1372,9 @@ function viewSettings(v) {
     '<label class="c"><input type="checkbox" id="re-on"' + (c.remE.on ? ' checked' : '') + '><span class="grow">Abends</span><input type="time" id="re-t" value="' + esc(c.remE.time) + '" style="width:120px"></label>' +
     '<div class="small muted" style="margin-top:8px">' + (native ? (notifyAllowed() || !(c.remM.on || c.remE.on) ? 'Ein Tipp auf die Erinnerung öffnet direkt die passende Runde. Kann ein paar Minuten später kommen, damit der Akku geschont wird.' : '<span class="bad">Benachrichtigungen sind für Lichtblick gesperrt.</span> Erlauben in den Android-Einstellungen unter Apps → Lichtblick → Benachrichtigungen.')
       : 'Erinnerungen gibt es nur in der installierten App.') + '</div></div>';
+  if (TALK && TALK.krokoAvailable && TALK.krokoAvailable()) h += '<div class="card"><h2>Spracherkennung</h2><div class="hint">Für den Sprechmodus.</div><div class="chips">' +
+    [['kroko', 'Eingebaut, offline'], ['google', 'Google']].map(r => '<button class="chip' + ((c.recognizer || 'kroko') === r[0] ? ' on' : '') + '" data-rec="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
+    '<div class="small muted" style="margin-top:6px">Eingebaut: bleibt auf dem Handy und hört ohne Lücken zu, schreibt aber ohne Satzzeichen. Modell: Kroko (Banafo), CC BY-SA 4.0.</div></div>';
   h += '<div class="card"><h2>Wochenrückblick</h2><div class="row"><div class="grow">Erscheint ab</div><div style="width:150px"><select id="wday">' + [1, 2, 3, 4, 5, 6, 0].map(i => '<option value="' + i + '"' + (i === c.weekDay ? ' selected' : '') + '>' + WDL[i] + '</option>').join('') + '</select></div></div></div>';
   h += '<div class="card"><h2>Health-OS-Export</h2><label class="c" style="margin-top:0"><input type="checkbox" id="ex-on"' + (c.exportOn ? ' checked' : '') + '><span>„Für Health-OS kopieren“ anbieten (nach der Abendrunde und in jedem Tag)</span></label>' +
     '<label class="c"><input type="checkbox" id="ex-tx"' + (c.exportText ? ' checked' : '') + (c.exportOn ? '' : ' disabled') + '><span>Stichworte mitschicken (Dankbarkeit, Lichtblicke, Gelerntes). Sonst nur Zahlen.</span></label>' +
@@ -1384,6 +1388,7 @@ function viewSettings(v) {
   v.onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.def) { c.defMode = b.dataset.def; save(); viewSettings(v); }
+    else if (b.dataset.rec) { c.recognizer = b.dataset.rec; save(); if (TALK && TALK.setRecognizer) TALK.setRecognizer(c.recognizer); viewSettings(v); }
     else if (b.dataset.go) go(b.dataset.go);
     else if (b.id === 'ex-today') showExport(today());
     else if (b.id === 'bk-save') doBackup($('bk-ph').checked);

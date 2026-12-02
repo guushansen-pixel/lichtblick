@@ -66,6 +66,9 @@ public class VoiceBridge {
     private TextToSpeech tts = null;
     /** Eingebaute Stimme (ThorstenVoice.java); "thorsten" oder "" (automatisch) waehlen sie. */
     private ThorstenVoice thorsten = null;
+    /** Eingebaute Spracherkennung (KrokoListener.java); Standard in Lichtblick, Google waehlbar (setRecognizer). */
+    private KrokoListener kroko = null;
+    private volatile boolean useKroko = false;
     private volatile boolean ttsReady = false;
     private String wantVoice = "";
     private float wantRate = 1.0f, wantPitch = 1.0f;
@@ -83,11 +86,22 @@ public class VoiceBridge {
         this.activity = activity;
         this.webView = webView;
         activity.runOnUiThread(this::initTts);
+        if (KrokoListener.installed(activity)) kroko = new KrokoListener(activity, (id, kind, text) -> emit(id, kind, text, null));
         if (ThorstenVoice.installed(activity)) {
             thorsten = new ThorstenVoice(activity, (id, kind) -> emit(id, kind, "", null));
             // kein Vorladen: Sprache ist in Lichtblick optional, Thorsten laedt beim ersten Satz (~0,5 s)
         }
     }
+
+    /** Erkennung waehlen: "kroko" (eingebaut, offline) oder "google". */
+    @JavascriptInterface
+    public void setRecognizer(String which) {
+        useKroko = "kroko".equals(which) && kroko != null;
+        if (useKroko) kroko.warmUp();
+    }
+
+    @JavascriptInterface
+    public boolean krokoAvailable() { return kroko != null; }
 
     private boolean useThorsten() { return thorsten != null && (wantVoice.isEmpty() || "thorsten".equals(wantVoice)); }
 
@@ -247,6 +261,12 @@ public class VoiceBridge {
     public void listen(final int id, final String prompt) {
         activity.runOnUiThread(() -> {
             listenId = id;
+            if (useKroko && hasMic()) { startKroko(id); return; }
+            if (useKroko && !micDenied && Build.VERSION.SDK_INT >= 23) {
+                pendingId = id; pendingPrompt = prompt == null ? "" : prompt;
+                activity.requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_MIC);
+                return;
+            }
             boolean service = SpeechRecognizer.isRecognitionAvailable(activity);
             if (service && hasMic()) { startRecognizer(id); return; }
             if (service && !micDenied && Build.VERSION.SDK_INT >= 23) {
@@ -272,8 +292,15 @@ public class VoiceBridge {
         } catch (Exception e) { /* ohne Ton weiter */ }
     }
 
+    private void startKroko(final int id) {
+        final boolean cue = cueNext;
+        cueNext = false;
+        kroko.listen(id, cue ? this::playCue : null);
+    }
+
     @JavascriptInterface
     public void stopListening() {
+        if (kroko != null) kroko.stop();
         activity.runOnUiThread(() -> { if (rec != null) { try { rec.cancel(); } catch (Exception e) { } } });
     }
 
@@ -356,7 +383,8 @@ public class VoiceBridge {
         if (!ok) micDenied = true;
         if (pendingPrompt != null) {
             int id = pendingId; String p = pendingPrompt; pendingPrompt = null;
-            if (ok) startRecognizer(id); else startDialog(id, p);
+            if (ok && useKroko) startKroko(id);
+            else if (ok) startRecognizer(id); else startDialog(id, p);
         }
         return true;
     }

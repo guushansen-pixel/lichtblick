@@ -81,3 +81,5 @@ Health-OS-Tagesbericht (2026-12-02): `android-src/HealthOsBridge.java` (Kopie au
 Speichern still an HealthLog (`healthOsToday()` am Ende der Web-App). Format
 des Exports nicht aendern, ohne den Debrief-Skill mitzuziehen. Am Geraet
 ungetestet.
+
+v1.4 (code 6, 2026-12-02): Eingebaute Spracherkennung (`KrokoListener.java`, Kopie aus `../sorgen-kompass`) ist Standard, Google waehlbar. Am Geraet ungetestet.
