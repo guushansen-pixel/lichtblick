@@ -75,3 +75,9 @@ Stimme aus `../second-brain/android-tts`; sherpa-onnx nicht auf 2.x heben.
 APKs nicht mehr im Repo. Am Gerät ungetestet.
 
 Geraetetest 1.2.1 (2026-12-02): Sprechmodus mit Thorsten laeuft („klappt“).
+
+Health-OS-Tagesbericht (2026-12-02): `android-src/HealthOsBridge.java` (Kopie aus
+`../health-logger`, dort das Original) liefert den heutigen Export beim
+Speichern still an HealthLog (`healthOsToday()` am Ende der Web-App). Format
+des Exports nicht aendern, ohne den Debrief-Skill mitzuziehen. Am Geraet
+ungetestet.

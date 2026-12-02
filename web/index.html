@@ -392,7 +392,7 @@ function loadDb() {
   try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.days) return normalize(j); } catch (e) {}
   return freshDb();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; } healthOsPush(); }
 const db = loadDb();
 
 function modeFor(date, cfg) { cfg = cfg || db.cfg; return cfg.dayModes[dow(date)] || cfg.defMode; }
@@ -1570,6 +1570,21 @@ if (/[?&]debug=1/.test(location.search)) {
   d.textContent = 'Selbsttest: ' + r.passed + '/' + r.total + (r.ok ? ' OK' : ' – ' + r.lines.filter(l => l.startsWith('FAIL')).join(' | '));
   document.getElementById('app').prepend(d);
 }
+
+// ---- Health-OS-Tagesbericht: heutigen Export still an HealthLog geben ----
+// (android-src/HealthOsBridge.java -> window.HealthOS). Ohne HealthLog passiert nichts.
+var hosTimer = 0;
+function healthOsPush() {
+  if (!window.HealthOS) return;
+  clearTimeout(hosTimer);
+  hosTimer = setTimeout(function () { try { var t = healthOsToday(); if (t) window.HealthOS.send(today(), t); } catch (e) { /* nie die App stoeren */ } }, 1500);
+}
+function healthOsToday() {
+  const t = today(), d = db.days[t];
+  // nur Zahlen, Stichworte nur wenn in Lichtblick so eingestellt (db.cfg.exportText)
+  return d && (d.m || d.e) ? exportText(t, db, db.cfg.exportText) : '';
+}
+setTimeout(healthOsPush, 3000);   // auch beim Start: was heute schon da ist
 </script>
 </body>
 </html>

@@ -22,8 +22,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.2.1',
-    [int]$VersionCode = 4,
+    [string]$VersionName = '1.3',
+    [int]$VersionCode = 5,
     [switch]$Release,
     [switch]$Install
 )
@@ -200,6 +200,26 @@ $java = Replace-Once $java '    /** Haelt lokale Seiten im WebView' @'
 
 Write-TextNoBom -Path $mainActivityPath -Content $java
 Write-Host "  [ok] Bruecke, Erinnerungen, Diktat und Sprechmodus eingebaut" -ForegroundColor Green
+
+# --- Health-OS-Tagesbericht: heutigen Export still an HealthLog liefern --------
+# (android-src\HealthOsBridge.java, Original in ..\health-logger; Briefkasten
+# HealthOsInbox nimmt nur Apps mit derselben Signatur an)
+$hosSrc = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'android-src\HealthOsBridge.java'))
+$hosSrc = $hosSrc.Replace('package __PACKAGE__;', "package $PackageId;")
+Write-TextNoBom -Path (Join-Path $javaDir 'HealthOsBridge.java') -Content $hosSrc
+$hosMain = Join-Path $javaDir 'MainActivity.java'
+$hosJava = [System.IO.File]::ReadAllText($hosMain)
+$hosNeedle = 'webView.setWebViewClient(new LocalWebViewClient());'
+if ($hosJava.IndexOf($hosNeedle) -lt 0) { throw "HealthOS: Patchziel in MainActivity fehlt" }
+$hosJava = $hosJava.Replace($hosNeedle, $hosNeedle + "`n        webView.addJavascriptInterface(new HealthOsBridge(this), `"HealthOS`");")
+Write-TextNoBom -Path $hosMain -Content $hosJava
+$hosManPath = Join-Path $appDir 'app\src\main\AndroidManifest.xml'
+$hosMan = [System.IO.File]::ReadAllText($hosManPath)
+$hosIdx = $hosMan.IndexOf('<application')
+if ($hosIdx -lt 0) { throw "HealthOS: <application fehlt im Manifest" }
+$hosMan = $hosMan.Substring(0, $hosIdx) + "<queries><package android:name=`"com.daniel.healthlog`" /></queries>`n    " + $hosMan.Substring($hosIdx)
+Write-TextNoBom -Path $hosManPath -Content $hosMan
+Write-Host "  [ok] Health-OS-Tagesbericht eingebunden" -ForegroundColor Green
 
 $buildArgs = @{ App = $AppName }
 if ($Release) { $buildArgs.Release = $true }

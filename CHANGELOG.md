@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3 (code 5) – 2026-12-02
+
+- **Health-OS-Tagesbericht:** Lichtblick legt den heutigen Export beim Speichern still in HealthLogs Briefkasten (`android-src/HealthOsBridge.java`, Kopie aus `../health-logger`, `window.HealthOS.send`), 1,5 s verzögert, auch einmal beim Start. Ohne HealthLog passiert nichts. Der Wrapper bindet die Klasse ein und macht HealthLog per `<queries>` sichtbar. Inhalt: `exportText` des Tages – nur Zahlen, Stichworte nur, wenn in den Einstellungen so gewählt.
+
 ## 1.2.1 (code 4) – 2026-12-01
 
 - Thorsten wird nicht mehr beim App-Start vorgeladen (Sprache ist optional,
