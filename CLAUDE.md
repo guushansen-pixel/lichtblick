@@ -73,3 +73,5 @@ v1.2 (code 3, 2026-12-01): Stimme Thorsten im Sprechmodus (`ThorstenVoice.java`,
 Kopie aus `../sorgen-kompass`; Änderungen dort nachziehen). Build holt AAR +
 Stimme aus `../second-brain/android-tts`; sherpa-onnx nicht auf 2.x heben.
 APKs nicht mehr im Repo. Am Gerät ungetestet.
+
+Geraetetest 1.2.1 (2026-12-02): Sprechmodus mit Thorsten laeuft („klappt“).
