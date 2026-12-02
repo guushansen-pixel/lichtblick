@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 (code 7) – 2026-12-02
+
+- Fix: Die 🎤-Diktatknöpfe an den Feldern liefen noch über `LbAndroid.listen` (Google-Dialog), nur der Sprechmodus nutzte die eingebaute Erkennung (Daniels Gerätetest). Jetzt gehen sie bei Wahl „Eingebaut“ über `Talk.listen` (LbVoice/Kroko).
+
 ## 1.4 (code 6) – 2026-12-02
 
 - **Eingebaute Spracherkennung als Standard** im Sprechmodus: Kroko-Zipformer Deutsch (Banafo, CC BY-SA 4.0) über sherpa-onnx 1.13.8, komplett offline – nach Daniels Pilot im Sorgenkompass 1.5 („klappt gut“). `android-src/KrokoListener.java` (Kopie von dort), Wahl per `setRecognizer`, cfg `recognizer` (Standard `kroko`), Einstellungen → „Spracherkennung“ (Eingebaut / Google). Modell aus `../second-brain/android-tts/asr-de`.

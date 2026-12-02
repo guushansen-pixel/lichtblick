@@ -509,6 +509,8 @@ const Voice = (() => {
     canListen() { return this.fake() || !!(NATIVE && NATIVE.listen) || !!SR; },
     listen(prompt) {
       if (this.fake()) { const a = window.LB_FAKE_VOICE.shift(); return Promise.resolve(a ? { kind: 'heard', text: a } : { kind: 'none', text: '' }); }
+      // Diktat-Knoepfe: eingebaute Erkennung ueber die Sprach-Bruecke, wenn gewaehlt (Standard seit 1.4.1)
+      if (TALK && TALK.krokoAvailable && TALK.krokoAvailable() && (db.cfg.recognizer || 'kroko') === 'kroko') return Talk.listen(true);
       if (NATIVE && NATIVE.listen) { const id = seq++; const p = new Promise(r => { waits[id] = r; }); NATIVE.listen(id, prompt || ''); return p; }
       if (!SR) return Promise.resolve({ kind: 'unavailable', text: '' });
       return new Promise(res => {

@@ -83,3 +83,5 @@ des Exports nicht aendern, ohne den Debrief-Skill mitzuziehen. Am Geraet
 ungetestet.
 
 v1.4 (code 6, 2026-12-02): Eingebaute Spracherkennung (`KrokoListener.java`, Kopie aus `../sorgen-kompass`) ist Standard, Google waehlbar. Am Geraet ungetestet.
+
+v1.4.1 (code 7): Diktatknöpfe nutzen jetzt auch die eingebaute Erkennung (`Voice.listen` leitet an `Talk.listen` um, wenn `recognizer` = kroko); `LbAndroid.listen` nur noch bei Wahl Google. Anlass: Geraetetest 1.4 (Daniel: Einstellung "eingebaut", Diktat nutzte aber Google). Am Geraet ungetestet.
