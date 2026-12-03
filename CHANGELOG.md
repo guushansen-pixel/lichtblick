@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2 (code 8) – 2026-12-03
+
+- Neu gebaut mit dem apk-builder-Template vom 2026-12-03: **gemeinsame Sicherung über HealthLog** (ab HealthLog 1.5). Die App schickt einmal am Tag beim Öffnen still ihren Datenstand an HealthLog und kann von dort wiederhergestellt werden (`AppBackup.java`). Am App-Code nichts geändert.
+
 ## 1.4.1 (code 7) – 2026-12-02
 
 - Fix: Die 🎤-Diktatknöpfe an den Feldern liefen noch über `LbAndroid.listen` (Google-Dialog), nur der Sprechmodus nutzte die eingebaute Erkennung (Daniels Gerätetest). Jetzt gehen sie bei Wahl „Eingebaut“ über `Talk.listen` (LbVoice/Kroko).
