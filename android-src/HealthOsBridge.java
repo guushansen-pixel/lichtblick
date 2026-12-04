@@ -38,6 +38,25 @@ public class HealthOsBridge {
         }, "HealthOS-send").start();
     }
 
+    /**
+     * Verlauf aus HealthLog (ab 1.7) ab since als JSON {datum: {row, hl, oura, apps}};
+     * "" ohne HealthLog 1.7. Genutzt von der Gym-Coach-Tagesform.
+     */
+    @JavascriptInterface
+    public String history(String since) {
+        try (android.database.Cursor c = context.getContentResolver().query(Uri.parse("content://com.daniel.healthlog.inbox/history"), null, null, new String[] { since == null ? "" : since }, null)) {
+            if (c == null) return "";
+            StringBuilder sb = new StringBuilder("{");
+            boolean first = true;
+            while (c.moveToNext()) {
+                if (!first) sb.append(',');
+                first = false;
+                sb.append(org.json.JSONObject.quote(c.getString(0))).append(':').append(c.getString(1));
+            }
+            return sb.append('}').toString();
+        } catch (Exception e) { return ""; }
+    }
+
     /** Ist HealthLog (Sammelstelle) installiert? */
     @JavascriptInterface
     public boolean available() {
