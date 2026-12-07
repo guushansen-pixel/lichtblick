@@ -129,6 +129,40 @@ textarea.mono { height: 150px; font: 12px/1.4 monospace; }
 #talk .tb { display: flex; gap: 10px; }
 #talk .tb button { flex: 1; padding: 18px 10px; font-size: 1.1em; }
 #talk .t-help { margin-top: 14px; }
+/* ====================================================================
+   Design 2026 (seit v1.5) - gemeinsame Grundlage aus Breathe Well 2.9,
+   eigene Akzentfarbe Sonnengold (abends Daemmerungs-Lila). Nur Tokens und Bausteine.
+   ==================================================================== */
+:root {
+  --bg: #0C1220; --card: #141D30; --card2: #111A2C; --line: #22304A; --txt: #F1EEF6; --muted: #8E9BB3;
+  --sun: #F2B84B; --dusk: #A99BEB; --coral: #EC8B6C; --good: #5BD19A; --bad: #F08A7A; --input: #0A1020;
+  --chip: #1B2740; --shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 6px 18px rgba(0,0,0,0.25);
+}
+html, body { -webkit-font-smoothing: antialiased; }
+body { background: radial-gradient(120% 50% at 10% -5%, rgba(242,184,75,0.14), transparent 60%), radial-gradient(90% 40% at 100% 0%, rgba(110,140,255,0.12), transparent 60%), var(--bg) fixed; }
+header h1 { font-weight: 800; letter-spacing: -0.02em; }
+.hello { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.card { border: none; border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
+.card h2 { color: var(--sun); font-size: 12px; letter-spacing: .08em; font-weight: 700; }
+.card.dusk h2, .dusk-mode .card h2 { color: var(--dusk); }
+.card.sun { box-shadow: var(--shadow), inset 3px 0 0 var(--sun); } .card.dusk { box-shadow: var(--shadow), inset 3px 0 0 var(--dusk); }
+.card.quote { background: linear-gradient(135deg, rgba(242,184,75,0.12), rgba(169,155,235,0.10)), var(--card); }
+button { background: var(--chip); border: none; }
+button.primary { border-radius: 999px; box-shadow: 0 6px 16px rgba(242,184,75,0.22); }
+button.primary.dusk { box-shadow: 0 6px 16px rgba(169,155,235,0.22); }
+button.ghost { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+button.link, nav#tabs button, .prompt button { box-shadow: none; }
+.chip { border-radius: 999px; }
+.tag, .words span { background: var(--chip); }
+.sub { border: none; background: var(--card2); border-radius: 14px; }
+.item { border-top-color: rgba(255,255,255,0.06); }
+input[type=text], input[type=time], input[type=search], select, textarea { border-radius: 12px; }
+.cal button { border: 1px solid transparent; }
+nav#tabs { background: rgba(12,18,32,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,0.06); }
+#modal { background: rgba(4,8,16,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#modal > div { border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.4); }
+#toast { background: #22304A; border-radius: 999px; }
+#talk { background: radial-gradient(120% 50% at 10% -5%, rgba(242,184,75,0.14), transparent 60%), radial-gradient(90% 40% at 100% 0%, rgba(110,140,255,0.12), transparent 60%), var(--bg); }
 </style>
 </head>
 <body>
