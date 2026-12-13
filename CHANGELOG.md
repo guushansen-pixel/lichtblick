@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7 (code 10) – 2026-12-13
+
+Aus dem Vergleich mit Daylio, Day One, Five Minute Journal, Stoic und Open-Source-Apps (Daylight, Daily You, Presently, Moodiary, June). Alles offline, ohne Konto.
+
+- **Automatische Sicherung:** Einmal einen Ordner wählen (Storage Access Framework, dauerhafte Freigabe), dann schreibt die App beim Öffnen täglich oder wöchentlich `lichtblick-auto-JJJJ-MM-TT.json` dorthin, wahlweise mit Fotos. Die letzten 5 bleiben, ältere löscht sie. Fehler stehen auf der Startseite. Ohne automatische Sicherung erscheint nach 30 Tagen ohne Sicherung ein sanfter Hinweis (ab 14 Tagen mit Einträgen). cfg `autoBk`, `bkLast`.
+- **Sperre:** Beim Öffnen und nach mehr als einer Minute im Hintergrund mit Fingerabdruck, Gesicht oder Handy-PIN entsperren (BiometricPrompt, unter Android 9 PIN-Dialog). Eigene Ausflüge (Dateiauswahl, Speichern, Google-Diktat, Drucken) sperren nicht. Ohne Displaysperre sperrt nichts, damit sich niemand aussperrt. Sichtschutz, keine Verschlüsselung. cfg `lock`.
+- **Jahresrückblick** (`#/year/JJJJ`): Zahlen, Jahr in Pixeln (Helligkeit = Stimmung), hellster Monat, Menschen und Themen, ein Lichtblick pro Monat, schönste Wochenmomente, ein Bild pro Monat, sieben Fragen zum Abschluss (`db.years`). Auf der Startseite im Dezember und bis Mitte Januar, sonst unter Auswertung und Übungen.
+- **Markieren mit @Name und #Thema** in jedem Textfeld, mit Vorschlägen beim Tippen. Auswertung „Menschen und Themen“: Tage und Stimmung im Vergleich zum Schnitt. Tipp auf eine Markierung sucht im Verlauf.
+- **Lichtblick ziehen:** zufälliger guter Moment (Lichtblicke, Dankbarkeit, schönste Wochenmomente) auf der Startseite, ab 5 Einträgen.
+- **Als Buch exportieren:** Monat, Jahr oder alles als Markdown-Datei oder über den Druckdialog als PDF, mit Fotos. „Kopf frei“ nur auf Wunsch. Der Health-OS-Export bleibt unverändert.
+- Brücke: `saveFileAs`, `lockAvailable`/`unlock`, `pickBackupFolder`/`backupFolder`/`writeBackup`, `printHtml`, `onAppState`. Wrapper: `USE_BIOMETRIC`, onPause/onResume.
+- Selbsttest 59/59, `lbTalkTest` grün, im Browser mit Testdaten und simulierter Brücke geprüft. Am Gerät ungetestet.
+
 ## 1.6 (code 9) – 2026-12-13
 
 - **Export-Schalter gilt auch für den stillen Tagesbericht:** Ohne eingeschalteten Health-OS-Export geht nichts mehr an HealthLog (vorher lief der Bericht, sobald HealthLog installiert war). Wer den Bericht weiter will, schaltet den Export in den Einstellungen ein.

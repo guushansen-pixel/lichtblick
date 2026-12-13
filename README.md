@@ -33,7 +33,14 @@ Jede Runde hat optional „Kopf frei“ (expressives Schreiben). Dazu:
   mit Trend, Tage pro Woche, häufigste Wörter.
 - **Startseite:** „An diesem Tag“ (vor 1 Woche, 1 Monat, 3 Monaten, 1 Jahr),
   Zitat des Tages (gemeinfrei, eigene Übersetzung, oder eigene Sätze),
-  Wochenpunkte ohne Serien-Druck.
+  Wochenpunkte ohne Serien-Druck, „Lichtblick ziehen“ (zufälliger guter Moment).
+- **Markierungen:** @Name und #Thema in jedem Textfeld, Vorschläge beim Tippen,
+  in der Auswertung mit der Stimmung an diesen Tagen.
+- **Jahresrückblick:** Jahr in Pixeln, ein Lichtblick pro Monat, Fragen zum
+  Abschluss (im Dezember und bis Mitte Januar auf der Startseite).
+- **Als Buch exportieren:** Zeitraum als Markdown oder über den Druckdialog als PDF.
+- **Sperre** mit Fingerabdruck, Gesicht oder Handy-PIN und **automatische
+  Sicherung** in einen gewählten Ordner (nur in der App).
 
 ## Forschung, die ins Design eingeflossen ist
 
@@ -59,11 +66,13 @@ Ausführlich in der App unter Mehr → „Über die Methode“.
 { schema: 1,
   cfg: { defMode, dayModes[7] (Index = getDay(), '' = Standard), weekDay,
          remM: {on, time}, remE: {on, time}, exportOn, exportText,
-         recognizer: kroko|google },
+         recognizer: kroko|google, lock, bkLast: "JJJJ-MM-TT",
+         autoBk: {on, every: 1|7, photos, last, err} },
   days: { "JJJJ-MM-TT": { photo: bool,
           m: { mode: kurz|std|voll, data: {...}, done, at: "HH:MM" },
           e: { ... } } },
   weeks: { "<Montag JJJJ-MM-TT>": { data: {high, people, plus, minus, lesson, next, bps}, done, at } },
+  years: { "JJJJ": { data: {best, people, proud, learned, letgo, next, word}, done, at } },
   ex: [ { id, type: letter|sub|bps, date, data } ],
   seen: { <Leitfragen-Index>: "<zuletzt gezeigt>" } }
 ```
@@ -98,7 +107,10 @@ mitschicken“ angekreuzt ist, und nie in den JSON-Block. Der
 
 `window.LbAndroid` aus `android-src/LichtBridge.java`: `listen` (Diktat per
 RecognizerIntent), `pickFile`/`takePicked*`, `saveFile`, `copyText`,
-`setReminders`, `notificationsAllowed`, `takeLaunchRound`. Erinnerungen in
+`setReminders`, `notificationsAllowed`, `takeLaunchRound`; seit 1.7 `saveFileAs`,
+`lockAvailable`/`unlock` (→ `lbUnlocked`), `pickBackupFolder`/`backupFolder`/
+`writeBackup` (→ `lbFolderPicked`, `lbAutoBackupDone`), `printHtml` und
+`onAppState` (aus onPause/onResume → `lbAppState`). Erinnerungen in
 `ReminderScheduler`/`ReminderReceiver`/`BootReceiver` (zwei Einmal-Alarme mit
 `setAndAllowWhileIdle`, neu geplant bei Start, Neustart und App-Update). Ein
 Tipp auf die Erinnerung öffnet die passende Runde.
@@ -108,4 +120,4 @@ Seit 1.1 `window.LbVoice` (`VoiceBridge.java`, Sprechmodus) mit
 Spracherkennung), Kopien aus `../sorgen-kompass`. `window.HealthOS`
 (`HealthOsBridge.java`, Original in `../health-logger`) gibt den Tagesbericht an
 HealthLog. Berechtigungen: Mikrofon (Abfrage beim ersten Sprechmodus),
-Benachrichtigungen; kein Internet, keine Kamera.
+Benachrichtigungen, USE_BIOMETRIC (Sperre, ohne Dialog); kein Internet, keine Kamera.
