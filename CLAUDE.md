@@ -87,3 +87,9 @@ v1.4 (code 6, 2026-12-02): Eingebaute Spracherkennung (`KrokoListener.java`, Kop
 v1.4.1 (code 7): Diktatknöpfe nutzen jetzt auch die eingebaute Erkennung (`Voice.listen` leitet an `Talk.listen` um, wenn `recognizer` = kroko); `LbAndroid.listen` nur noch bei Wahl Google. Anlass: Geraetetest 1.4 (Daniel: Einstellung "eingebaut", Diktat nutzte aber Google). Am Geraet ungetestet.
 
 v1.5 (code 8, 2026-12-07): **Design 2026**, Akzent Sonnengold `--sun` (abends `--dusk`), Morgen-/Abend-Karten mit Seitenstreifen statt Rahmen; gemeinsame Grundlage aus Breathe Well 2.9: CSS-Block „Design 2026“ am Ende von <style>, überschreibt nur Tokens und Bausteine (Nachtblau mit Lichtschein, Karten ohne Rahmen mit Schatten, Pillen-Knöpfe, Modal mit Blur). Im Browser geprüft.
+
+v1.6 (code 9, 2026-12-13): Export-Schalter `exportOn` steuert auch den stillen
+HealthLog-Bericht (`healthOsPush`/`healthOsToday`); beschädigter Speicher wird
+unter `lichtblick.v1.kaputt` abgelegt statt überschrieben (`brokenRaw`,
+`saveBlocked`); Doku und Versionsnummer aufgeräumt. Selbsttest 39/39,
+`lbTalkTest` grün, im Browser geprüft. Am Gerät ungetestet.

@@ -58,7 +58,8 @@ Ausführlich in der App unter Mehr → „Über die Methode“.
 ```
 { schema: 1,
   cfg: { defMode, dayModes[7] (Index = getDay(), '' = Standard), weekDay,
-         remM: {on, time}, remE: {on, time}, exportOn, exportText },
+         remM: {on, time}, remE: {on, time}, exportOn, exportText,
+         recognizer: kroko|google },
   days: { "JJJJ-MM-TT": { photo: bool,
           m: { mode: kurz|std|voll, data: {...}, done, at: "HH:MM" },
           e: { ... } } },
@@ -76,9 +77,17 @@ Fotos: IndexedDB `lichtblick` → Store `photos`, Schlüssel = Datum, Wert =
 JPEG-Data-URL (max. 1200 px). Sicherung: JSON `{app:'lichtblick', version,
 created, data, photos}`, Fotos optional.
 
+Lässt sich `lichtblick.v1` beim Start nicht lesen, startet die App leer, legt
+den Rohtext unter `lichtblick.v1.kaputt` ab und zeigt auf der Startseite
+„Alte Daten als Datei sichern“. Passt die Kopie nicht mehr in den Speicher,
+speichert die App nichts, bis die alten Daten als Datei gesichert sind.
+
 ## Health-OS-Export
 
-Standardmäßig aus. Eingeschaltet kopiert „Für Health-OS kopieren“ einen Text,
+Standardmäßig aus. Der Schalter in den Einstellungen steuert beides: den Knopf
+„Für Health-OS kopieren“ und den stillen Tagesbericht an HealthLog (seit 1.6;
+vorher lief der Bericht auch bei ausgeschaltetem Export). Eingeschaltet kopiert
+„Für Health-OS kopieren“ einen Text,
 der mit `LICHTBLICK <Datum>` beginnt, Zahlen pro Runde nennt und mit einem
 Block `LICHTBLICK-JSON-START … LICHTBLICK-JSON-ENDE` endet (Felder `lb_*`,
 nur Zahlen und Ja/Nein). Freitext kommt nur mit, wenn „Stichworte
@@ -92,5 +101,11 @@ RecognizerIntent), `pickFile`/`takePicked*`, `saveFile`, `copyText`,
 `setReminders`, `notificationsAllowed`, `takeLaunchRound`. Erinnerungen in
 `ReminderScheduler`/`ReminderReceiver`/`BootReceiver` (zwei Einmal-Alarme mit
 `setAndAllowWhileIdle`, neu geplant bei Start, Neustart und App-Update). Ein
-Tipp auf die Erinnerung öffnet die passende Runde. Keine Internet-, Kamera-
-oder Mikrofon-Berechtigung.
+Tipp auf die Erinnerung öffnet die passende Runde.
+
+Seit 1.1 `window.LbVoice` (`VoiceBridge.java`, Sprechmodus) mit
+`ThorstenVoice.java` (Stimme) und `KrokoListener.java` (eingebaute
+Spracherkennung), Kopien aus `../sorgen-kompass`. `window.HealthOS`
+(`HealthOsBridge.java`, Original in `../health-logger`) gibt den Tagesbericht an
+HealthLog. Berechtigungen: Mikrofon (Abfrage beim ersten Sprechmodus),
+Benachrichtigungen; kein Internet, keine Kamera.
