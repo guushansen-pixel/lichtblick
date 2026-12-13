@@ -16,16 +16,20 @@
       (Tipp auf eine Erinnerung bei laufender App).
     - Mikrofon (RECORD_AUDIO) seit 1.1 fuer den Sprechmodus, Abfrage beim ersten Einsatz.
       Keine Internet- oder Kamera-Berechtigung.
+    - Seit 1.7: USE_BIOMETRIC (Sperre), onPause/onResume an LichtBridge
+      (Sperre nach Hintergrund). Ordner fuer die automatische Sicherung und
+      Drucken laufen ohne zusaetzliche Berechtigung (Storage Access Framework,
+      PrintManager).
 
     Mit -Release landet die signierte APK zusaetzlich als
     dist\lichtblick-<Version>.apk (aeltere dist-APKs werden entfernt).
 .EXAMPLE
-    .\build.ps1 -VersionName 1.6 -VersionCode 9 -Release
+    .\build.ps1 -VersionName 1.7 -VersionCode 10 -Release
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.6',
-    [int]$VersionCode = 9,
+    [string]$VersionName = '1.7',
+    [int]$VersionCode = 10,
     [switch]$Release,
     [switch]$Install
 )
@@ -72,6 +76,8 @@ $manifest = Replace-Once $manifest '<uses-permission android:name="android.permi
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Sprechmodus: Zuhoeren ohne Google-Dialog (VoiceBridge). Dialog erst beim ersten Einsatz. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Sperre (seit 1.7): BiometricPrompt, normale Berechtigung ohne Dialog. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 '@.TrimEnd() 'VIBRATE-Berechtigung'
 # Ab targetSdk 30 sieht eine App den Sprachdienst nur, wenn sie ihn in <queries> nennt.
 $manifest = Replace-Once $manifest '    <application' @'
@@ -194,6 +200,19 @@ $java = Replace-Once $java '    /** Haelt lokale Seiten im WebView' @'
     protected void onDestroy() {
         if (voice != null) voice.shutdown();
         super.onDestroy();
+    }
+
+    // Sperre (seit 1.7): Web-App erfaehrt Hintergrund/Vordergrund (window.lbAppState).
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (bridge != null) bridge.onAppState(false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bridge != null) bridge.onAppState(true);
     }
 
     // launchMode singleTop: Tipp auf eine Erinnerung bei laufender App.

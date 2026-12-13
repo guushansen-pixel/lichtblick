@@ -93,3 +93,14 @@ HealthLog-Bericht (`healthOsPush`/`healthOsToday`); beschädigter Speicher wird
 unter `lichtblick.v1.kaputt` abgelegt statt überschrieben (`brokenRaw`,
 `saveBlocked`); Doku und Versionsnummer aufgeräumt. Selbsttest 39/39,
 `lbTalkTest` grün, im Browser geprüft. Am Gerät ungetestet.
+
+v1.7 (code 10, 2026-12-13): Ideen aus dem App-Vergleich, alles außer Widget
+(Daniels Wahl): automatische Sicherung in einen Ordner (`runAutoBackup`,
+`writeBackup`), Sperre über die Displaysperre (`Lock`, `lockNow`, `unlock`),
+Jahresrückblick `#/year/JJJJ` (`viewYear`, `db.years`, `YEAR_FIELDS`),
+Markierungen @Name/#Thema (`tagsIn`, `tagStats`, `tagAssist`), „Lichtblick
+ziehen“ (`drawPool`, `drawLight`), Buch-Export (`bookData`, `bookMarkdown`,
+`bookHtml`, `printHtml`). Health-OS-Format unverändert. Selbsttest 59/59,
+`lbTalkTest` grün, im Browser mit simulierter Brücke geprüft, LichtBridge gegen
+android-all kompiliert. **Am Gerät offen:** Sperre (Fingerabdruck, Rücksprung
+nach 1 Minute), Ordnerwahl und Auto-Sicherung samt Aufräumen, Druckdialog/PDF.
