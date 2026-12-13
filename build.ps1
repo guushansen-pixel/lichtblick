@@ -8,22 +8,24 @@
     der Build laut ab, statt still eine APK ohne Bruecke zu bauen.
 
     - android-src\*.java (LichtBridge, ReminderScheduler, ReminderReceiver,
-      BootReceiver) werden mit dem echten Paketnamen kopiert.
+      BootReceiver, VoiceBridge, ThorstenVoice, KrokoListener, HealthOsBridge)
+      werden mit dem echten Paketnamen kopiert.
     - Manifest: <queries> fuer RECOGNIZE_SPEECH (Diktat), POST_NOTIFICATIONS
       und RECEIVE_BOOT_COMPLETED (Erinnerungen), die beiden Receiver.
     - MainActivity: Bruecke "LbAndroid", onActivityResult, onNewIntent
       (Tipp auf eine Erinnerung bei laufender App).
-    - Keine Internet-, Kamera- oder Mikrofon-Berechtigung.
+    - Mikrofon (RECORD_AUDIO) seit 1.1 fuer den Sprechmodus, Abfrage beim ersten Einsatz.
+      Keine Internet- oder Kamera-Berechtigung.
 
     Mit -Release landet die signierte APK zusaetzlich als
     dist\lichtblick-<Version>.apk (aeltere dist-APKs werden entfernt).
 .EXAMPLE
-    .\build.ps1 -VersionName 1.1 -VersionCode 2 -Release
+    .\build.ps1 -VersionName 1.6 -VersionCode 9 -Release
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.5',
-    [int]$VersionCode = 8,
+    [string]$VersionName = '1.6',
+    [int]$VersionCode = 9,
     [switch]$Release,
     [switch]$Install
 )

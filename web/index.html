@@ -194,7 +194,7 @@ nav#tabs { background: rgba(12,18,32,0.82); backdrop-filter: blur(14px); -webkit
 //         Bruecke -> reine Funktionen -> Ansichten -> Dialoge -> Selbsttest.
 // =====================================================================
 const $ = id => document.getElementById(id);
-const VERSION = '1.0';
+const VERSION = '1.6';
 
 // ---------------------------------------------------------------- Hilfen
 function dstr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -422,11 +422,24 @@ function normalize(j) {
   return d;
 }
 let saveOk = true;
+// Beschaedigter Speicher: nie still ueberschreiben. Der Rohtext wandert unter
+// BROKEN_KEY; klappt das nicht, bleibt save() gesperrt, bis er als Datei gesichert ist.
+const BROKEN_KEY = KEY + '.kaputt';
+let brokenRaw = null, saveBlocked = false;
 function loadDb() {
-  try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.days) return normalize(j); } catch (e) {}
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); brokenRaw = localStorage.getItem(BROKEN_KEY); } catch (e) {}   // Hinweis bleibt, bis die Kopie gesichert ist
+  if (raw == null) return freshDb();
+  try { const j = JSON.parse(raw); if (j && typeof j === 'object' && j.days && typeof j.days === 'object') return normalize(j); } catch (e) {}
+  brokenRaw = raw;
+  try { localStorage.setItem(BROKEN_KEY, raw); } catch (e) { saveBlocked = true; }
   return freshDb();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; } healthOsPush(); }
+function save() {
+  if (saveBlocked) { saveOk = false; return; }
+  try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; }
+  healthOsPush();
+}
 const db = loadDb();
 
 function modeFor(date, cfg) { cfg = cfg || db.cfg; return cfg.dayModes[dow(date)] || cfg.defMode; }
@@ -969,7 +982,10 @@ function viewHome(v) {
   const hello = hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend';
   const q = QUOTES[dayNum(t) % QUOTES.length];
   let h = '';
-  if (!saveOk) h += '<div class="card" style="border-color:var(--bad)"><b class="bad">Speichern klappt gerade nicht.</b><div class="small">Bitte unter „Mehr“ eine Sicherung anlegen.</div></div>';
+  if (brokenRaw != null) h += '<div class="card" style="border-color:var(--bad)"><b class="bad">Die gespeicherten Einträge ließen sich nicht lesen.</b><div class="small">' +
+    (saveBlocked ? 'Damit nichts verloren geht, speichert die App erst wieder, wenn du die alten Daten als Datei gesichert hast.' : 'Die alten Daten sind unverändert beiseitegelegt. Sichere sie als Datei, falls du sie retten lassen möchtest. Danach kannst du eine frühere Sicherung unter „Mehr“ einspielen.') +
+    '</div><button class="block" id="broken-save">Alte Daten als Datei sichern</button></div>';
+  else if (!saveOk) h += '<div class="card" style="border-color:var(--bad)"><b class="bad">Speichern klappt gerade nicht.</b><div class="small">Bitte unter „Mehr“ eine Sicherung anlegen.</div></div>';
   h += '<div class="hello">' + hello + '</div><div class="date">' + esc(dNice(t)) + '</div>';
   const cards = [roundCard('m', t), roundCard('e', t)];
   if (hr >= 14) cards.reverse();
@@ -1006,6 +1022,15 @@ function viewHome(v) {
     for (const r of ['m', 'e']) {
       const ms = b.getAttribute('data-ms-' + r);
       if (ms) { const rd = round(t, r); if (rd) { rd.mode = ms; save(); } else modeSel[r] = ms; render(); return; }
+    }
+    if (b.id === 'broken-save') {
+      saveFile('lichtblick-alte-daten-' + today() + '.txt', brokenRaw).then(ok => {
+        if (!ok) { toast('Nicht gespeichert'); return; }
+        brokenRaw = null; try { localStorage.removeItem(BROKEN_KEY); } catch (e) {}
+        if (saveBlocked) { saveBlocked = false; save(); }
+        toast('Alte Daten gesichert'); render();
+      });
+      return;
     }
     if (b.dataset.start) { const r = b.dataset.start; if (!round(t, r)) { ensureRound(t, r, modeSel[r] || modeFor(t)); save(); } go('#/r/' + r + '/' + t); }
     else if (b.dataset.go) go(b.dataset.go);
@@ -1412,7 +1437,7 @@ function viewSettings(v) {
     [['kroko', 'Eingebaut, offline'], ['google', 'Google']].map(r => '<button class="chip' + ((c.recognizer || 'kroko') === r[0] ? ' on' : '') + '" data-rec="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
     '<div class="small muted" style="margin-top:6px">Eingebaut: bleibt auf dem Handy und hört ohne Lücken zu, schreibt aber ohne Satzzeichen. Modell: Kroko (Banafo), CC BY-SA 4.0.</div></div>';
   h += '<div class="card"><h2>Wochenrückblick</h2><div class="row"><div class="grow">Erscheint ab</div><div style="width:150px"><select id="wday">' + [1, 2, 3, 4, 5, 6, 0].map(i => '<option value="' + i + '"' + (i === c.weekDay ? ' selected' : '') + '>' + WDL[i] + '</option>').join('') + '</select></div></div></div>';
-  h += '<div class="card"><h2>Health-OS-Export</h2><label class="c" style="margin-top:0"><input type="checkbox" id="ex-on"' + (c.exportOn ? ' checked' : '') + '><span>„Für Health-OS kopieren“ anbieten (nach der Abendrunde und in jedem Tag)</span></label>' +
+  h += '<div class="card"><h2>Health-OS-Export</h2><label class="c" style="margin-top:0"><input type="checkbox" id="ex-on"' + (c.exportOn ? ' checked' : '') + '><span>„Für Health-OS kopieren“ anbieten (nach der Abendrunde und in jedem Tag) und den Tagesbericht still an HealthLog geben, falls installiert</span></label>' +
     '<label class="c"><input type="checkbox" id="ex-tx"' + (c.exportText ? ' checked' : '') + (c.exportOn ? '' : ' disabled') + '><span>Stichworte mitschicken (Dankbarkeit, Lichtblicke, Gelerntes). Sonst nur Zahlen.</span></label>' +
     (c.exportOn ? '<button class="block" id="ex-today">Heute kopieren</button>' : '') + '</div>';
   h += '<div class="card"><h2>Sicherung</h2><div class="hint">Alles bleibt nur auf diesem Handy. Eine Sicherung schützt vor Verlust beim Handywechsel oder Deinstallieren.</div>' +
@@ -1564,6 +1589,8 @@ function lbTests() {
   ok('Fremde Datei wird abgelehnt', threw);
   ok('Kaputte Einträge werden verworfen', Object.keys(normalize({ days: { 'quatsch': {}, '2026-01-02': { m: { mode: 'gibtsnicht', data: {} } } } }).days).join() === '2026-01-02' &&
     normalize({ days: { '2026-01-02': { m: { mode: 'gibtsnicht' } } } }).days['2026-01-02'].m.mode === 'std');
+  const keepOn = db.cfg.exportOn; db.cfg.exportOn = false; const offEmpty = healthOsToday() === ''; db.cfg.exportOn = keepOn;
+  ok('Ohne Export-Schalter kein stiller Tagesbericht', offEmpty);
   // Modus je Wochentag
   const cfg = JSON.parse(JSON.stringify(DEFAULT_CFG)); cfg.dayModes[0] = 'voll';
   ok('Modus je Wochentag', modeFor('2026-11-29', cfg) === 'voll' && modeFor('2026-11-28', cfg) === 'std');
@@ -1616,11 +1643,13 @@ if (/[?&]debug=1/.test(location.search)) {
 // (android-src/HealthOsBridge.java -> window.HealthOS). Ohne HealthLog passiert nichts.
 var hosTimer = 0;
 function healthOsPush() {
-  if (!window.HealthOS) return;
+  // Nur mit eingeschaltetem Health-OS-Export (Einstellungen), wie der Knopf.
+  if (!window.HealthOS || !db.cfg.exportOn) return;
   clearTimeout(hosTimer);
   hosTimer = setTimeout(function () { try { var t = healthOsToday(); if (t) window.HealthOS.send(today(), t); } catch (e) { /* nie die App stoeren */ } }, 1500);
 }
 function healthOsToday() {
+  if (!db.cfg.exportOn) return '';
   const t = today(), d = db.days[t];
   // nur Zahlen, Stichworte nur wenn in Lichtblick so eingestellt (db.cfg.exportText)
   return d && (d.m || d.e) ? exportText(t, db, db.cfg.exportText) : '';

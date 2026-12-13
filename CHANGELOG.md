@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6 (code 9) – 2026-12-13
+
+- **Export-Schalter gilt auch für den stillen Tagesbericht:** Ohne eingeschalteten Health-OS-Export geht nichts mehr an HealthLog (vorher lief der Bericht, sobald HealthLog installiert war). Wer den Bericht weiter will, schaltet den Export in den Einstellungen ein.
+- **Kein stilles Überschreiben bei beschädigtem Speicher:** Lässt sich der Datenstand nicht lesen, legt die App ihn unter `lichtblick.v1.kaputt` ab und bietet auf der Startseite „Alte Daten als Datei sichern“ an. Passt die Kopie nicht, speichert die App erst nach dem Sichern wieder.
+- Versionsnummer neu: 1.4.2 und 1.5 trugen beide code 8. `VERSION` in der Sicherung stand noch auf 1.0.
+- README und build.ps1: Mikrofon-Berechtigung, Sprach- und HealthLog-Brücken, `recognizer` im Datenmodell nachgetragen.
+- Selbsttest 39/39 (neu: kein stiller Tagesbericht ohne Export-Schalter).
+
+## 1.5 (code 8) – 2026-12-07
+
+- **Design 2026:** Akzent Sonnengold (abends Dämmerung), Morgen- und Abendkarten mit Seitenstreifen, Karten ohne Rahmen mit Schatten, Pillen-Knöpfe, Modal mit Blur. Gemeinsame Grundlage aus Breathe Well 2.9. Hinweis: trug dieselbe Versionsnummer (code 8) wie 1.4.2.
+
 ## 1.4.2 (code 8) – 2026-12-03
 
 - Neu gebaut mit dem apk-builder-Template vom 2026-12-03: **gemeinsame Sicherung über HealthLog** (ab HealthLog 1.5). Die App schickt einmal am Tag beim Öffnen still ihren Datenstand an HealthLog und kann von dort wiederhergestellt werden (`AppBackup.java`). Am App-Code nichts geändert.
