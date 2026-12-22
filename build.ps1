@@ -24,12 +24,12 @@
     Mit -Release landet die signierte APK zusaetzlich als
     dist\lichtblick-<Version>.apk (aeltere dist-APKs werden entfernt).
 .EXAMPLE
-    .\build.ps1 -VersionName 1.7 -VersionCode 10 -Release
+    .\build.ps1 -VersionName 1.8 -VersionCode 11 -Release
 #>
 [CmdletBinding()]
 param(
-    [string]$VersionName = '1.7',
-    [int]$VersionCode = 10,
+    [string]$VersionName = '1.8',
+    [int]$VersionCode = 11,
     [switch]$Release,
     [switch]$Install
 )

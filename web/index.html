@@ -213,7 +213,7 @@ nav#tabs { background: rgba(12,18,32,0.82); backdrop-filter: blur(14px); -webkit
 //         Bruecke -> reine Funktionen -> Ansichten -> Dialoge -> Selbsttest.
 // =====================================================================
 const $ = id => document.getElementById(id);
-const VERSION = '1.7';
+const VERSION = '1.8';
 
 // ---------------------------------------------------------------- Hilfen
 function dstr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -447,7 +447,7 @@ function normalize(j) {
     ['m', 'e'].forEach(r => { if (v[r] && typeof v[r] === 'object') day[r] = { mode: MODES[v[r].mode] ? v[r].mode : 'std', data: v[r].data || {}, done: !!v[r].done, at: v[r].at || '' }; });
     d.days[k] = day;
   });
-  Object.keys(j.weeks || {}).forEach(k => { const v = j.weeks[k]; if (v && typeof v === 'object') d.weeks[k] = { data: v.data || {}, done: !!v.done, at: v.at || '' }; });
+  Object.keys(j.weeks || {}).forEach(k => { const v = j.weeks[k]; if (/^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v === 'object') d.weeks[k] = { data: v.data || {}, done: !!v.done, at: v.at || '' }; });
   Object.keys(j.years || {}).forEach(k => { const v = j.years[k]; if (/^\d{4}$/.test(k) && v && typeof v === 'object') d.years[k] = { data: v.data || {}, done: !!v.done, at: v.at || '' }; });
   d.ex = (j.ex || []).filter(x => x && x.id && EXERCISES[x.type]).map(x => ({ id: x.id, type: x.type, date: x.date || today(), data: x.data || {} }));
   d.seen = j.seen && typeof j.seen === 'object' ? j.seen : {};
@@ -467,11 +467,20 @@ function loadDb() {
   try { localStorage.setItem(BROKEN_KEY, raw); } catch (e) { saveBlocked = true; }
   return freshDb();
 }
+let saveT = 0;
 function save() {
-  if (saveBlocked) { saveOk = false; return; }
-  try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; }
-  healthOsPush();
+  clearTimeout(saveT); saveT = 0;
+  const was = saveOk;
+  if (saveBlocked) saveOk = false;
+  else { try { localStorage.setItem(KEY, JSON.stringify(db)); saveOk = true; } catch (e) { saveOk = false; } }
+  if (was && !saveOk) toast('Speichern klappt gerade nicht. Bitte auf der Startseite nachsehen.');
+  if (!saveBlocked) healthOsPush();
 }
+// Beim Tippen nicht jeden Buchstaben einzeln schreiben (der ganze Speicher wird jedes Mal
+// neu geschrieben). flushSave() laeuft beim Seitenwechsel und wenn die App in den Hintergrund geht.
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
+function flushSave() { if (saveT) save(); }
+window.addEventListener('pagehide', flushSave);
 const db = loadDb();
 
 function modeFor(date, cfg) { cfg = cfg || db.cfg; return cfg.dayModes[dow(date)] || cfg.defMode; }
@@ -531,33 +540,32 @@ function similarRecent(text, date, field) {
 // ---------------------------------------------------------------- Fotos (IndexedDB)
 // Fotos werden verkleinert (max. 1200 px, JPEG) und als Data-URL in IndexedDB
 // abgelegt, weil localStorage nur ein paar MB fasst.
+// put/del/keys schlagen hoerbar fehl (Promise reject), damit nie "gespeichert" gemeldet
+// wird, was nicht gespeichert ist; get liefert bei Problemen null (nur Anzeige).
 const Photos = (() => {
-  let dbp = null; const mem = {};
+  let dbp = null;
   function open() {
-    if (dbp) return dbp;
-    dbp = new Promise(res => {
-      try {
-        const rq = indexedDB.open('lichtblick', 1);
-        rq.onupgradeneeded = () => rq.result.createObjectStore('photos');
-        rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null);
-      } catch (e) { res(null); }
-    });
+    if (!dbp) dbp = new Promise((res, rej) => {
+      const rq = indexedDB.open('lichtblick', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('photos');
+      rq.onsuccess = () => { const idb = rq.result; idb.onclose = () => { dbp = null; }; res(idb); };
+      rq.onerror = () => rej(rq.error || new Error('Fotospeicher nicht verfügbar'));
+    }).catch(e => { dbp = null; throw e; });
     return dbp;
   }
   function tx(mode, fn) {
-    return open().then(idb => new Promise(res => {
-      if (!idb) { res(fn(null)); return; }
-      const t = idb.transaction('photos', mode), st = t.objectStore('photos'); let out;
-      const r = fn(st); if (r && 'onsuccess' in r) r.onsuccess = () => { out = r.result; };
-      t.oncomplete = () => res(out); t.onerror = () => res(undefined);
+    return open().then(idb => new Promise((res, rej) => {
+      const t = idb.transaction('photos', mode), rq = fn(t.objectStore('photos'));
+      t.oncomplete = () => res(rq.result);
+      t.onabort = t.onerror = () => rej(t.error || new Error('Fotospeicher'));   // voller Speicher meldet sich nur per abort
     }));
   }
   return {
-    get: k => tx('readonly', st => st ? st.get(k) : null).then(v => v || mem[k] || null),
-    put: (k, v) => tx('readwrite', st => st ? st.put(v, k) : (mem[k] = v, null)),
-    del: k => tx('readwrite', st => st ? st.delete(k) : (delete mem[k], null)),
-    keys: () => tx('readonly', st => st ? st.getAllKeys() : null).then(v => v || Object.keys(mem)),
-    clear: () => tx('readwrite', st => st ? st.clear() : (Object.keys(mem).forEach(k => delete mem[k]), null))
+    get: k => tx('readonly', st => st.get(k)).then(v => v || null, () => null),
+    put: (k, v) => tx('readwrite', st => st.put(v, k)),
+    del: k => tx('readwrite', st => st.delete(k)),
+    keys: () => tx('readonly', st => st.getAllKeys()),
+    clear: () => tx('readwrite', st => st.clear())
   };
 })();
 function shrinkImage(dataUrl, max) {
@@ -823,36 +831,53 @@ window.addEventListener('hashchange', () => { if (T.on) stopTalk(); });
 // ---------------------------------------------------------------- Bruecke: Dateien, Kopieren, Erinnerungen
 // Datei waehlen: nativ LbAndroid.pickFile(mime) -> window.lbFileReady(), im
 // Browser ueber das versteckte <input type=file>. Liefert {name, mime, b64}.
+// Nativ liegt die gewaehlte Datei in einer Zwischendatei und kommt in Stuecken herueber, damit
+// auch grosse Sicherungen mit vielen Fotos in den Speicher passen. asText: als {text} statt {b64}.
+const PART = 3 * 256 * 1024;   // durch 3 teilbar, damit sich Base64-Stuecke aneinanderhaengen lassen
 let fileWaiter = null;
+function b64Bytes(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function readParts(size, part, asText) {
+  const out = [], td = asText ? new TextDecoder('utf-8') : null;
+  for (let o = 0; o < size; o += PART) {
+    const p = part(o, Math.min(PART, size - o)); if (!p) throw new Error('Datei nicht lesbar');
+    out.push(td ? td.decode(b64Bytes(p), { stream: true }) : p);
+  }
+  if (td) out.push(td.decode());
+  return out.join('');
+}
 window.lbFileReady = () => {
   if (!fileWaiter || !NATIVE) return;
-  const w = fileWaiter; fileWaiter = null;
-  w({ name: NATIVE.takePickedName(), mime: NATIVE.takePickedMime(), b64: NATIVE.takePickedFile() });
+  const { res, asText } = fileWaiter; fileWaiter = null;
+  const f = { name: NATIVE.pickedName(), mime: NATIVE.pickedMime() };
+  try { f[asText ? 'text' : 'b64'] = readParts(NATIVE.pickedSize(), (o, n) => NATIVE.pickedPart(o, n), asText); }
+  catch (e) { toast('Datei konnte nicht gelesen werden.'); }
+  NATIVE.dropPicked(); res(f);
 };
-function pickFile(accept) {
+function pickFile(accept, asText) {
   return new Promise(res => {
-    if (NATIVE && NATIVE.pickFile) { fileWaiter = res; awayOk(); NATIVE.pickFile(accept); return; }
+    if (NATIVE && NATIVE.pickFile) { fileWaiter = { res, asText }; awayOk(); NATIVE.pickFile(accept); return; }
     const inp = $('file-in'); inp.value = ''; inp.accept = accept;
     inp.onchange = () => {
       const f = inp.files[0]; if (!f) return;
       const rd = new FileReader();
-      rd.onload = () => { const s = String(rd.result); res({ name: f.name, mime: f.type, b64: s.slice(s.indexOf(',') + 1) }); };
-      rd.readAsDataURL(f);
+      rd.onload = () => { const s = String(rd.result); res(asText ? { name: f.name, mime: f.type, text: s } : { name: f.name, mime: f.type, b64: s.slice(s.indexOf(',') + 1) }); };
+      if (asText) rd.readAsText(f); else rd.readAsDataURL(f);
     };
     inp.click();
   });
 }
-function b64ToText(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder('utf-8').decode(u); }
 let saveWaiter = null;
 window.lbFileSaved = ok => { if (saveWaiter) { const w = saveWaiter; saveWaiter = null; w(!!ok); } };
+// parts: Text oder Liste von Textstuecken
+function downloadFile(name, parts, mime) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([].concat(parts), { type: mime }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 function saveFile(name, text, mime) {
   mime = mime || 'application/json';
   return new Promise(res => {
     if (NATIVE && NATIVE.saveFileAs) { saveWaiter = res; awayOk(); NATIVE.saveFileAs(name, text, mime); return; }
-    if (NATIVE && NATIVE.saveFile) { saveWaiter = res; awayOk(); NATIVE.saveFile(name, text); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime }));
-    a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    res(true);
+    downloadFile(name, text, mime); res(true);
   });
 }
 function copyToClipboard(text) {
@@ -875,7 +900,7 @@ function notifyAllowed() { try { return !NATIVE || !NATIVE.notificationsAllowed 
 window.lbLaunch = () => {
   if (!NATIVE || !NATIVE.takeLaunchRound) return;
   const r = NATIVE.takeLaunchRound();
-  if (r === 'm' || r === 'e') go('#/r/' + r + '/' + today());
+  if (r === 'm' || r === 'e') go('#/r/' + r + '/' + (r === 'e' ? eveningDate(today(), new Date().getHours(), db) : today()));
 };
 
 // ---------------------------------------------------------------- Bruecke: Sperre (seit 1.7)
@@ -884,10 +909,13 @@ window.lbLaunch = () => {
 // laenger als LOCK_AFTER im Hintergrund war. Eigene Ausfluege (Dateiauswahl, Speichern,
 // Google-Diktat, Drucken) zaehlen nicht: awayOk() vorher. Sichtschutz, keine Verschluesselung.
 const LOCK_AFTER = 60 * 1000;
-const Lock = { locked: false, hiddenAt: 0, hidden: false, okUntil: 0, waiter: null };
-function awayOk() { Lock.okUntil = Date.now() + 15 * 60 * 1000; }
+const Lock = { locked: false, hiddenAt: 0, hidden: false, okAt: 0, okTrip: false, waiter: null };
+// Gilt nur fuer den Ausflug, der gleich danach beginnt (30 s), und hoechstens 15 Minuten.
+function awayOk() { Lock.okAt = Date.now(); }
 function lockSupported() { return !!(NATIVE && NATIVE.unlock && NATIVE.lockAvailable); }
 function showLock(on) { $('lock').hidden = !on; }
+// Mit Sperre zeigt Android in der App-Uebersicht kein Vorschaubild (ab Android 13).
+function applyPrivacy() { if (NATIVE && NATIVE.setPrivate) try { NATIVE.setPrivate(!!db.cfg.lock); } catch (e) {} }
 function lockNow() {
   if (!db.cfg.lock || !lockSupported()) return;
   Lock.locked = true; showLock(true); closeModal();
@@ -899,25 +927,65 @@ window.lbUnlocked = ok => {
   if (ok) { Lock.locked = false; showLock(false); Lock.hiddenAt = Date.now(); }
 };
 $('unlock').onclick = () => { try { NATIVE.unlock('Lichtblick entsperren'); } catch (e) {} };
-function appHidden() { if (Lock.hidden) return; Lock.hidden = true; Lock.hiddenAt = Date.now(); }
+function appHidden() { flushSave(); if (Lock.hidden) return; Lock.hidden = true; Lock.hiddenAt = Date.now(); Lock.okTrip = Lock.hiddenAt - Lock.okAt < 30000; Lock.okAt = 0; }
 function appShown() {
   if (!Lock.hidden) return; Lock.hidden = false;
-  if (Lock.okUntil > Date.now()) { Lock.okUntil = 0; return; }
-  if (db.cfg.lock && !Lock.locked && Date.now() - Lock.hiddenAt > LOCK_AFTER) lockNow();
+  const away = Date.now() - Lock.hiddenAt;
+  dayCheck(away); autoBackupSoon();
+  if (Lock.okTrip && away < 15 * 60 * 1000) return;
+  if (db.cfg.lock && !Lock.locked && away > LOCK_AFTER) lockNow();
 }
+// Neuer Tag, waehrend die App im Speicher lag oder offen war: Die Startseite darf nicht mehr
+// "gestern" zeigen, sonst landet die Morgenrunde am falschen Tag. Wer gerade schreibt, wird
+// nicht gestoert; nach einer laengeren Pause geht es von einer alten Runde zur Startseite.
+const ROUND_STALE = 3 * 3600 * 1000;
+let shownDay = today();
+function dayCheck(away) {
+  if (T.on) return;
+  const t = today(), p = (location.hash || '#/').slice(2).split('/'), fresh = t !== shownDay;
+  if (fresh) { shownDay = t; delete modeSel.m; delete modeSel.e; histMonth = null; }
+  if (p[0] === 'r') {
+    if (away > ROUND_STALE && p[2] !== t) { history.replaceState(null, '', '#/'); render(); }
+    else if (fresh) setTitle(roundTitle(p[1], p[2] || t));
+  } else if (fresh && (p[0] === '' || p[0] === 'hist' || p[0] === 'stats')) render();
+}
+setInterval(() => { if (!document.hidden && !Lock.hidden) dayCheck(0); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) appHidden(); else appShown(); });
 window.lbAppState = resumed => { if (resumed) appShown(); else appHidden(); };   // aus MainActivity.onPause/onResume
 
 // ---------------------------------------------------------------- Bruecke: automatische Sicherung, Drucken (seit 1.7)
 // LbAndroid.pickBackupFolder() -> window.lbFolderPicked(ok, name); backupFolder() -> Name oder "";
-// writeBackup(name, text, keep) -> window.lbAutoBackupDone(ok, info); printHtml(title, html).
+// writeBackup(name, keep) -> window.lbAutoBackupDone(ok, info); printHtml(title, html).
 let folderWaiter = null, autoBkWaiter = null, autoBkRunning = false;
 window.lbFolderPicked = (ok, name) => { const w = folderWaiter; folderWaiter = null; if (w) w(ok ? String(name || 'Ordner') : ''); };
 window.lbAutoBackupDone = (ok, info) => { const w = autoBkWaiter; autoBkWaiter = null; if (w) w({ ok: !!ok, info: String(info || '') }); };
 function autoBkSupported() { return !!(NATIVE && NATIVE.writeBackup && NATIVE.pickBackupFolder); }
 function backupFolder() { try { return autoBkSupported() ? String(NATIVE.backupFolder() || '') : ''; } catch (e) { return ''; } }
 function pickBackupFolder() { return new Promise(res => { if (!autoBkSupported()) { res(''); return; } folderWaiter = res; awayOk(); NATIVE.pickBackupFolder(); }); }
-function collectPhotos() { return Photos.keys().then(keys => Promise.all(keys.map(k => Photos.get(k).then(u => [k, u])))).then(pairs => { const o = {}; pairs.forEach(([k, u]) => { if (u) o[k] = u; }); return o; }); }
+// Sicherung in Stuecken: erst die Eintraege, dann ein Foto nach dem anderen. So liegt nie die
+// ganze Datei im Speicher. put(text) nimmt ein Stueck an. Liefert die Zahl unlesbarer Fotos.
+async function backupParts(store, keys, get, put) {
+  await put(JSON.stringify(makeBackup(store, {})).slice(0, -2));   // endet auf "photos":{
+  let n = 0, miss = 0;
+  for (const k of keys) { const u = await get(k); if (u) await put((n++ ? ',' : '') + JSON.stringify(k) + ':' + JSON.stringify(u)); else miss++; }
+  if (miss && !n) throw new Error('Fotos nicht lesbar');
+  await put('}}');
+  return miss;
+}
+// Schreibt die Sicherung nativ in eine Zwischendatei; slot trennt automatisch und von Hand.
+async function backupToTmp(slot, withPhotos) {
+  const chk = ok => { if (!ok) throw new Error('Zu wenig freier Speicher'); };
+  chk(NATIVE.tmpStart(slot));
+  return backupParts(db, withPhotos ? await Photos.keys() : [], Photos.get, s => chk(NATIVE.tmpAppend(slot, s)));
+}
+const missText = n => n ? ', ' + n + (n === 1 ? ' Foto war' : ' Fotos waren') + ' nicht lesbar' : '';
+// Beim Start und bei jeder Rueckkehr in die App (sie liegt oft tagelang im Speicher).
+let autoBkTried = 0;
+function autoBackupSoon() {
+  if (!autoBackupDue(db.cfg, today()) || Date.now() - autoBkTried < 3600 * 1000) return;   // nach einem Fehler nicht staendig neu
+  autoBkTried = Date.now();
+  setTimeout(() => { runAutoBackup(false).then(r => { if (r && !r.ok && location.hash.replace('#', '') in { '': 1, '/': 1 } && $('modal').hidden) render(); }); }, 4000);
+}
 // force: auch wenn noch nicht faellig ("Jetzt sichern"). Liefert {ok, info} oder null (nichts zu tun).
 async function runAutoBackup(force) {
   const a = db.cfg.autoBk, t = today();
@@ -925,9 +993,9 @@ async function runAutoBackup(force) {
   if (!backupFolder()) { a.err = 'Kein Ordner gewählt'; save(); return { ok: false, info: a.err }; }
   autoBkRunning = true;
   try {
-    const photos = a.photos ? await collectPhotos() : {};
-    const text = JSON.stringify(makeBackup(db, photos));
-    const r = await new Promise(res => { autoBkWaiter = res; NATIVE.writeBackup(autoBackupName(t), text, AUTO_BK_KEEP); });
+    const miss = await backupToTmp('auto', a.photos);
+    const r = await new Promise(res => { autoBkWaiter = res; NATIVE.writeBackup(autoBackupName(t), AUTO_BK_KEEP); });
+    if (r.ok) r.info += missText(miss);
     if (r.ok) { a.last = t; a.err = ''; db.cfg.bkLast = t; } else a.err = r.info || 'Schreiben fehlgeschlagen';
     save(); return r;
   } catch (e) { a.err = 'Fehler: ' + e.message; save(); return { ok: false, info: a.err };
@@ -1018,7 +1086,9 @@ function makeBackup(store, photos) { return { app: 'lichtblick', version: VERSIO
 function parseBackup(text) {
   const j = JSON.parse(text);
   if (!j || j.app !== 'lichtblick' || !j.data || typeof j.data.days !== 'object') throw new Error('keine Sicherung');
-  return { data: normalize(j.data), photos: j.photos && typeof j.photos === 'object' ? j.photos : {} };
+  const photos = {}, ph = j.photos && typeof j.photos === 'object' ? j.photos : {};
+  Object.keys(ph).forEach(k => { if (/^\d{4}-\d\d-\d\d$/.test(k) && /^data:image\//.test(ph[k])) photos[k] = ph[k]; });
+  return { data: normalize(j.data), photos };
 }
 
 // ---------------------------------------------------------------- Automatische Sicherung (seit 1.7)
@@ -1062,7 +1132,7 @@ function tagStats(from, to, store) {
 }
 let tagCache = null, tagCacheAt = 0;
 function knownTags() {
-  if (tagCache && Date.now() - tagCacheAt < 5000) return tagCache;
+  if (tagCache && Date.now() - tagCacheAt < 60000) return tagCache;
   const c = {};
   const add = txt => tagsIn(txt).forEach(t => { const k = t.toLowerCase(); (c[k] = c[k] || { n: 0, spell: {} }).n++; c[k].spell[t] = (c[k].spell[t] || 0) + 1; });
   Object.keys(db.days).forEach(d => add(dayText(db.days[d])));
@@ -1217,8 +1287,10 @@ $('back').onclick = back;
 document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => go(b.dataset.tab); });
 let lastRoute = '';
 function render() {
+  flushSave();
   const h = location.hash || '#/', p = h.slice(2).split('/');
   closeModal(); const view = $('view');
+  view.onclick = view.oninput = view.onchange = null;   // nichts von der vorigen Ansicht
   const keepScroll = lastRoute === h; const y = window.scrollY; lastRoute = h;
   const tab = { '': '#/', hist: '#/hist', stats: '#/stats', ex: '#/ex', set: '#/set' }[p[0]];
   const top = p.length === 1 && tab;
@@ -1293,6 +1365,13 @@ function drawLight() {
 function yearInFocus(t) { const y = +t.slice(0, 4), m = +t.slice(5, 7), d = +t.slice(8, 10); return String(m === 1 && d <= 15 ? y - 1 : y); }
 
 // ---------------------------------------------------------------- Ansicht: Heute
+// Nach Mitternacht gehoert eine noch offene Abendrunde zu gestern (bis NIGHT_END Uhr).
+const NIGHT_END = 4;
+function eveningDate(t, hour, store) {
+  if (hour >= NIGHT_END) return t;
+  const y = addDays(t, -1), d = store.days[y]; return d && d.e && d.e.done ? t : y;
+}
+function roundTitle(r, date) { return (r === 'm' ? '☀ Morgen' : '☾ Abend') + (date === today() ? '' : ' · ' + dLong(date)); }
 const modeSel = {};   // Auswahl auf der Startseite, bevor eine Runde begonnen ist
 function modeChips(cur, attr) {
   return '<div class="chips modes">' + MODE_KEYS.map(k => '<button class="chip' + (k === cur ? ' on' : '') + '" ' + attr + '="' + k + '">' + MODES[k].name + ' <small>' + MODES[k].mins + '</small></button>').join('') + '</div>';
@@ -1304,7 +1383,7 @@ function roundCard(r, date) {
   if (rd && rd.done) { status = '✓ Erledigt' + (rd.at ? ' um ' + rd.at : '') + ' · ' + MODES[rd.mode].name; btn = 'Ansehen oder ergänzen'; }
   else if (rd && filled(rd.data)) { const p = progressOf(r, rd); status = p.n + ' von ' + p.of + ' beantwortet'; btn = 'Weiter'; }
   else { status = isM ? 'Dankbarkeit und Absicht für den Tag' : 'Lichtblicke und Rückschau'; btn = 'Starten'; }
-  return '<div class="card ' + (isM ? 'sun' : 'dusk') + '"><h2 class="' + (isM ? 'sunc' : 'duskc') + '">' + (isM ? '☀ Morgen' : '☾ Abend') + '</h2>' +
+  return '<div class="card ' + (isM ? 'sun' : 'dusk') + '"><h2 class="' + (isM ? 'sunc' : 'duskc') + '">' + (isM ? '☀ Morgen' : '☾ Abend') + (date === today() ? '' : ' · gestern') + '</h2>' +
     '<div class="small muted" style="margin-bottom:8px">' + esc(status) + '</div>' +
     (rd && rd.done ? '' : modeChips(mode, 'data-ms-' + r)) +
     '<button class="primary block' + (isM ? '' : ' dusk') + '" data-start="' + r + '">' + btn + '</button></div>';
@@ -1320,8 +1399,9 @@ function viewHome(v) {
     '</div><button class="block" id="broken-save">Alte Daten als Datei sichern</button></div>';
   else if (!saveOk) h += '<div class="card" style="border-color:var(--bad)"><b class="bad">Speichern klappt gerade nicht.</b><div class="small">Bitte unter „Mehr“ eine Sicherung anlegen.</div></div>';
   h += '<div class="hello">' + hello + '</div><div class="date">' + esc(dNice(t)) + '</div>';
-  const cards = [roundCard('m', t), roundCard('e', t)];
-  if (hr >= 14) cards.reverse();
+  const at = { m: t, e: eveningDate(t, hr, db) };
+  const cards = [roundCard('m', at.m), roundCard('e', at.e)];
+  if (hr >= 14 || at.e !== t) cards.reverse();
   h += cards.join('');
   // Wochenrueckblick
   const wk = weekKey(t), wdIdx = (db.cfg.weekDay + 6) % 7;
@@ -1365,7 +1445,7 @@ function viewHome(v) {
     const b = ev.target.closest('button'); if (!b) return;
     for (const r of ['m', 'e']) {
       const ms = b.getAttribute('data-ms-' + r);
-      if (ms) { const rd = round(t, r); if (rd) { rd.mode = ms; save(); } else modeSel[r] = ms; render(); return; }
+      if (ms) { const rd = round(at[r], r); if (rd) { rd.mode = ms; save(); } else modeSel[r] = ms; render(); return; }
     }
     if (b.id === 'broken-save') {
       saveFile('lichtblick-alte-daten-' + today() + '.txt', brokenRaw).then(ok => {
@@ -1377,7 +1457,7 @@ function viewHome(v) {
       return;
     }
     if (b.id === 'draw') { drawLight(); return; }
-    if (b.dataset.start) { const r = b.dataset.start; if (!round(t, r)) { ensureRound(t, r, modeSel[r] || modeFor(t)); save(); } go('#/r/' + r + '/' + t); }
+    if (b.dataset.start) { const r = b.dataset.start; const d = at[r]; if (!round(d, r)) { ensureRound(d, r, modeSel[r] || modeFor(d)); save(); } go('#/r/' + r + '/' + d); }
     else if (b.dataset.go) go(b.dataset.go);
   };
   renderOnThisDay(t);
@@ -1397,6 +1477,19 @@ function renderOnThisDay(t) {
 
 // ---------------------------------------------------------------- Ansicht: Runde (Formular)
 function micBtn(path, label) { return Voice.canListen() ? '<button class="mic" data-mic="' + path + '" data-ml="' + esc(label || '') + '" aria-label="Diktieren">🎤</button>' : ''; }
+// Diktat in ein Feld. Wer waehrenddessen die Seite wechselt, bekommt den Text im richtigen
+// Eintrag, aber nicht in ein gleichnamiges Feld der neuen Seite.
+function dictate(b, v, get, set) {
+  const k = b.dataset.mic, h = location.hash; b.textContent = '…'; b.disabled = true;
+  Voice.listen(b.dataset.ml).then(res => {
+    b.textContent = '🎤'; b.disabled = false;
+    if (res.kind === 'unavailable') { toast('Spracheingabe ist auf diesem Gerät nicht verfügbar.'); return; }
+    if (res.kind !== 'heard') return;
+    const nv = appendText(get(k), res.text); set(k, nv); save();
+    if (location.hash !== h) return;
+    const el = v.querySelector('[data-k="' + k + '"]'); if (el) { el.value = nv; el.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+}
 function inp(path, val, ph, label, area) {
   return '<div class="fw">' + (area ? '<textarea data-k="' + path + '" placeholder="' + esc(ph || '') + '">' + esc(val || '') + '</textarea>'
     : '<input type="text" data-k="' + path + '" maxlength="400" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '">') + micBtn(path, label) + '</div>';
@@ -1454,7 +1547,7 @@ function viewRound(v, r, date) {
   const isM = r === 'm';
   const rd = ensureRound(date, r, date === today() ? modeSel[r] : null); save();
   const ui = viewRound.ui && viewRound.ui.key === r + date ? viewRound.ui : (viewRound.ui = { key: r + date });
-  setTitle((isM ? '☀ Morgen' : '☾ Abend') + (date === today() ? '' : ' · ' + dLong(date)));
+  setTitle(roundTitle(r, date));
   const fs = fieldsOf(r, rd.mode), d = rd.data;
   let h = '<div class="card" style="padding-bottom:10px">' + modeChips(rd.mode, 'data-mode') + '<div class="prog"><i id="prog" style="width:0"></i></div><div class="small muted" id="progt"></div>' +
     (Talk.can() ? '<button class="block" id="t-start">🎙 Per Sprache durchgehen</button>' : '') + '</div>';
@@ -1472,13 +1565,13 @@ function viewRound(v, r, date) {
   h += '<button class="primary block' + (isM ? '' : ' dusk') + '" id="done">' + (rd.done ? 'Speichern und zurück' : 'Fertig') + '</button>' +
     '<div class="foot">Alles wird sofort gespeichert. Du kannst jederzeit aufhören und später weitermachen.<br>Tipp: Mit @Name und #Thema markierst du Menschen und Themen, die Auswertung zeigt dann, was deine guten Tage trägt.</div>';
   v.innerHTML = h;
-  const upd = () => { const p = progressOf(r, rd); $('prog').style.width = Math.round(p.n / Math.max(1, p.of) * 100) + '%'; $('progt').textContent = p.n + ' von ' + p.of + ' beantwortet · ' + MODES[rd.mode].mins; };
+  const upd = () => { if (!$('prog')) return; const p = progressOf(r, rd); $('prog').style.width = Math.round(p.n / Math.max(1, p.of) * 100) + '%'; $('progt').textContent = p.n + ' von ' + p.of + ' beantwortet · ' + MODES[rd.mode].mins; };
   upd();
   if (fs.indexOf('photo') >= 0) renderPhotoBox(date);
   const rerender = () => { const y = window.scrollY; viewRound(v, r, date); window.scrollTo(0, y); };
   v.oninput = ev => {
     const k = ev.target.dataset.k; if (!k) return;
-    setPath(d, k, ev.target.value); save(); upd(); tagAssist(ev.target);
+    setPath(d, k, ev.target.value); saveSoon(); upd(); tagAssist(ev.target);
   };
   v.onchange = ev => {
     const k = ev.target.dataset.k; if (!k) return;
@@ -1496,16 +1589,7 @@ function viewRound(v, r, date) {
     else if (b.dataset.aff) { d.aff = b.dataset.aff; save(); const el = v.querySelector('[data-k="aff"]'); if (el) el.value = d.aff; upd(); }
     else if (b.dataset.feel) { const w = b.dataset.feel; let a = Array.isArray(d.feel) ? d.feel : []; a = a.indexOf(w) >= 0 ? a.filter(x => x !== w) : a.concat(w).slice(-3); d.feel = a; save();
       b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', a.indexOf(x.dataset.feel) >= 0)); upd(); }
-    else if (b.dataset.mic) {
-      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
-      Voice.listen(b.dataset.ml).then(res => {
-        b.textContent = '🎤'; b.disabled = false;
-        if (res.kind === 'unavailable') { toast('Spracheingabe ist auf diesem Gerät nicht verfügbar.'); return; }
-        if (res.kind !== 'heard') return;
-        const nv = appendText(getPath(d, k), res.text); setPath(d, k, nv); save(); upd();
-        const el = v.querySelector('[data-k="' + k + '"]'); if (el) { el.value = nv; el.dispatchEvent(new Event('change', { bubbles: true })); }
-      });
-    }
+    else if (b.dataset.mic) dictate(b, v, k => getPath(d, k), (k, t) => { setPath(d, k, t); upd(); });
     else if (b.id === 'done') finishRound(r, date);
     else if (b.id === 't-start') startTalk(r, date);
   };
@@ -1514,11 +1598,11 @@ function renderPhotoBox(date) {
   const box = $('ph-box'); if (!box) return;
   Photos.get(date).then(u => {
     if (!box.isConnected) return;   // Ansicht wurde inzwischen neu aufgebaut
-    box.innerHTML = u ? '<img class="photo" src="' + u + '" alt="Foto des Tages"><div class="btns"><button data-ph="pick">Anderes Foto</button><button class="danger" data-ph="del">Entfernen</button></div>'
+    box.innerHTML = u ? '<img class="photo" src="' + esc(u) + '" alt="Foto des Tages"><div class="btns"><button data-ph="pick">Anderes Foto</button><button class="danger" data-ph="del">Entfernen</button></div>'
       : '<button class="block" data-ph="pick">📷 Foto aus der Galerie wählen</button>';
     box.querySelector('[data-ph="pick"]').onclick = () => pickPhoto(date);
     const del = box.querySelector('[data-ph="del"]');
-    if (del) del.onclick =() => confirmDialog('Foto entfernen?', 'Das Foto dieses Tages wird gelöscht.', 'Entfernen', () => { Photos.del(date).then(() => { db.days[date].photo = false; save(); renderPhotoBox(date); }); });
+    if (del) del.onclick =() => confirmDialog('Foto entfernen?', 'Das Foto dieses Tages wird gelöscht.', 'Entfernen', () => { Photos.del(date).then(() => { db.days[date].photo = false; save(); renderPhotoBox(date); }, () => toast('Das Foto ließ sich nicht entfernen.')); });
   });
 }
 function pickPhoto(date) {
@@ -1526,14 +1610,14 @@ function pickPhoto(date) {
     if (!f || !f.b64) return;
     const mime = /^image\//.test(f.mime) ? f.mime : 'image/jpeg';
     toast('Foto wird verkleinert …');
-    shrinkImage('data:' + mime + ';base64,' + f.b64, 1200).then(u => Photos.put(date, u)).then(() => {
+    shrinkImage('data:' + mime + ';base64,' + f.b64, 1200).then(u => Photos.put(date, u).then(() => {
       (db.days[date] || (db.days[date] = {})).photo = true; save(); renderPhotoBox(date); toast('Foto gespeichert');
-    }).catch(() => toast('Das Bild ließ sich nicht lesen.'));
+    }, () => toast('Das Foto ließ sich nicht speichern. Ist der Handyspeicher voll?')), () => toast('Das Bild ließ sich nicht lesen.'));
   });
 }
 function finishRound(r, date) {
   const rd = round(date, r), first = !rd.done;
-  rd.done = true; if (!rd.at) rd.at = date === today() ? nowHM() : ''; save();
+  rd.done = true; if (!rd.at) rd.at = date === today() || (r === 'e' && date === eveningDate(today(), new Date().getHours(), { days: {} })) ? nowHM() : ''; save();
   if (!first) { back(); return; }
   const isM = r === 'm', n = countItems(rd.data[isM ? 'grat' : 'good']);
   const msg = isM ? (n ? n + (n === 1 ? ' Grund' : ' Gründe') + ' zur Dankbarkeit, und eine Absicht für den Tag.' : 'Der Tag hat eine Richtung.') : (n ? n + (n === 1 ? ' Lichtblick' : ' Lichtblicke') + ' festgehalten.' : 'Der Tag ist abgeschlossen.');
@@ -1569,7 +1653,7 @@ function viewDay(v, date) {
   let h = '';
   [['m', '☀ Morgen', 'sun'], ['e', '☾ Abend', 'dusk']].forEach(([r, l, c]) => {
     const rd = day[r];
-    h += '<div class="card ' + c + '"><div class="row"><h2 class="grow ' + c + 'c" style="margin:0">' + l + (rd ? ' · ' + MODES[rd.mode].name + (rd.at ? ' · ' + rd.at : '') : '') + '</h2>' +
+    h += '<div class="card ' + c + '"><div class="row"><h2 class="grow ' + c + 'c" style="margin:0">' + l + (rd ? ' · ' + MODES[rd.mode].name + (rd.at ? ' · ' + esc(rd.at) : '') : '') + '</h2>' +
       '<button class="small" data-go="#/r/' + r + '/' + date + '">' + (rd ? 'Bearbeiten' : 'Nachtragen') + '</button></div>' +
       (rd ? '<div style="margin-top:6px">' + roundView(r, rd) + '</div>' : '') + '</div>';
   });
@@ -1584,7 +1668,7 @@ function viewDay(v, date) {
     if (b.dataset.go) go(b.dataset.go);
     else if (b.id === 'd-exp') showExport(date);
     else if (b.id === 'd-del') confirmDialog('Diesen Tag löschen?', 'Morgen, Abend und Foto vom ' + dLong(date) + '. Das lässt sich nicht rückgängig machen.', 'Löschen', () => {
-      delete db.days[date]; save(); Photos.del(date); back();
+      delete db.days[date]; save(); Photos.del(date).catch(() => {}); back();
     });
   };
 }
@@ -1614,17 +1698,13 @@ function viewWeek(v, wk) {
   });
   h += '<button class="primary block" id="w-done">' + (w.done ? 'Speichern und zurück' : 'Fertig') + '</button>';
   v.innerHTML = h;
-  v.oninput = e2 => { const k = e2.target.dataset.k; if (k) { w.data[k] = e2.target.value; save(); tagAssist(e2.target); } };
+  v.oninput = e2 => { const k = e2.target.dataset.k; if (k) { w.data[k] = e2.target.value; saveSoon(); tagAssist(e2.target); } };
   v.onchange = null;
   v.onclick = e2 => {
     const b = e2.target.closest('button'); if (!b) return;
     if (b.id === 'w-bps') { viewWeek.openBps = true; viewWeek(v, wk); }
     else if (b.id === 'w-done') { w.done = true; w.at = today(); save(); viewWeek.openBps = false; toast('Wochenrückblick gespeichert'); back(); }
-    else if (b.dataset.mic) {
-      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
-      Voice.listen(b.dataset.ml).then(res => { b.textContent = '🎤'; b.disabled = false; if (res.kind !== 'heard') { if (res.kind === 'unavailable') toast('Spracheingabe nicht verfügbar.'); return; }
-        w.data[k] = appendText(w.data[k], res.text); save(); const el = v.querySelector('[data-k="' + k + '"]'); if (el) el.value = w.data[k]; });
-    }
+    else if (b.dataset.mic) dictate(b, v, k => w.data[k], (k, t) => { w.data[k] = t; });
   };
 }
 
@@ -1686,7 +1766,7 @@ function viewYear(v, year) {
   v.innerHTML = h;
   v.querySelectorAll('img[data-ph]').forEach(img => Photos.get(img.dataset.ph).then(u => { if (u) img.src = u; }));
   const store = () => db.years[year] || (db.years[year] = yd);
-  v.oninput = ev => { const k = ev.target.dataset.k; if (k) { store().data[k] = ev.target.value; save(); tagAssist(ev.target); } };
+  v.oninput = ev => { const k = ev.target.dataset.k; if (k) { store().data[k] = ev.target.value; saveSoon(); tagAssist(ev.target); } };
   v.onchange = null;
   v.onclick = ev => {
     const tg = ev.target.closest('[data-tag]'); if (tg) { searchTag(tg.dataset.tag); return; }
@@ -1697,15 +1777,27 @@ function viewYear(v, year) {
     else if (b.id === 'y-next' && yi < years.length - 1) go('#/year/' + years[yi + 1]);
     else if (b.id === 'y-done') { const y = store(); y.done = true; y.at = today(); save(); toast('Jahresrückblick gespeichert'); back(); }
     else if (b.id === 'y-book') showBookExport('Y' + year);
-    else if (b.dataset.mic) {
-      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
-      Voice.listen(b.dataset.ml).then(res => { b.textContent = '🎤'; b.disabled = false; if (res.kind !== 'heard') { if (res.kind === 'unavailable') toast('Spracheingabe nicht verfügbar.'); return; }
-        const y = store(); y.data[k] = appendText(y.data[k], res.text); save(); const el = v.querySelector('[data-k="' + k + '"]'); if (el) el.value = y.data[k]; });
-    }
+    else if (b.dataset.mic) dictate(b, v, k => yd.data[k], (k, t) => { store().data[k] = t; });
   };
 }
 
 // ---------------------------------------------------------------- Ansicht: Verlauf
+// Volltextsuche ueber Tage, Wochen- und Jahresrueckblicke und Uebungen, Neueste zuerst.
+function searchAll(q, store) {
+  q = q.trim().toLowerCase(); const hits = [];
+  const add = (d, label, hash, tx) => { const i = tx.toLowerCase().indexOf(q); if (i >= 0) hits.push({ d, label, hash, snip: tx.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' ') }); };
+  Object.keys(store.days).forEach(d => add(d, dLong(d), '#/day/' + d, dayText(store.days[d])));
+  Object.keys(store.weeks).forEach(k => add(addDays(k, 6), 'Wochenrückblick ab ' + dLong(k), '#/week/' + k, weekText(store.weeks[k])));
+  Object.keys(store.years).forEach(y => add(y + '-12-31', 'Jahresrückblick ' + y, '#/year/' + y, weekText(store.years[y])));
+  store.ex.forEach(x => add(x.date, EXERCISES[x.type].name + ' · ' + dLong(x.date), '#/ex/' + x.id, weekText(x)));
+  return hits.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+}
+// Treffer hervorheben: erst zerlegen, dann esc(), damit "&amp;" und Co. heil bleiben.
+function markHits(text, q) {
+  const low = text.toLowerCase(); q = q.trim().toLowerCase(); let out = '', i = 0, j;
+  while (q && (j = low.indexOf(q, i)) >= 0) { out += esc(text.slice(i, j)) + '<mark>' + esc(text.slice(j, j + q.length)) + '</mark>'; i = j + q.length; }
+  return out + esc(text.slice(i));
+}
 let histMonth = null, histQuery = '';
 function viewHist(v) {
   setTitle('Verlauf');
@@ -1729,14 +1821,13 @@ function viewHist(v) {
   $('pm').onclick = () => shift(-1); $('nm').onclick = () => shift(1);
   v.querySelectorAll('.cal [data-day]').forEach(b => { b.onclick = () => go('#/day/' + b.dataset.day); });
   const runSearch = () => {
-    histQuery = $('q').value; const q = histQuery.trim().toLowerCase(), box = $('qres');
+    histQuery = $('q').value; const q = histQuery.trim(), box = $('qres');
     if (q.length < 2) { box.innerHTML = ''; return; }
-    const hits = Object.keys(db.days).sort().reverse().map(d => { const tx = dayText(db.days[d]); const i = tx.toLowerCase().indexOf(q); return i < 0 ? null : { d, snip: tx.slice(Math.max(0, i - 40), i + q.length + 60) }; }).filter(Boolean).slice(0, 40);
-    box.innerHTML = '<div class="card"><h2>' + hits.length + (hits.length === 40 ? '+' : '') + ' Treffer</h2>' + (hits.map(x => {
-      const s = esc(x.snip.replace(/\s+/g, ' ')), re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[&<>"']/g, c => esc(c)) + ')', 'ig');
-      return '<div class="item tap" data-day="' + x.d + '"><div class="grow"><div class="small muted">' + dLong(x.d) + '</div><div class="small">…' + s.replace(re, '<mark>$1</mark>') + '…</div></div></div>';
-    }).join('') || '<div class="small muted">Nichts gefunden.</div>') + '</div>';
-    box.querySelectorAll('[data-day]').forEach(n => { n.onclick = () => go('#/day/' + n.dataset.day); });
+    const all = searchAll(q, db), hits = all.slice(0, 40);
+    box.innerHTML = '<div class="card"><h2>' + all.length + ' Treffer' + (all.length > 40 ? ', die neuesten 40' : '') + '</h2>' + (hits.map(x =>
+      '<div class="item tap" data-go="' + esc(x.hash) + '"><div class="grow"><div class="small muted">' + esc(x.label) + '</div><div class="small">…' + markHits(x.snip, q) + '…</div></div></div>'
+    ).join('') || '<div class="small muted">Nichts gefunden.</div>') + '</div>';
+    box.querySelectorAll('[data-go]').forEach(n => { n.onclick = () => go(n.dataset.go); });
   };
   $('q').oninput = runSearch; if (histQuery) runSearch();
   const phDays = Object.keys(db.days).filter(d => d.slice(0, 7) === histMonth && db.days[d].photo).sort();
@@ -1840,18 +1931,14 @@ function viewExercise(v, id) {
   });
   h += '<button class="primary block" id="x-done">Fertig</button><button class="block ghost danger" id="x-del">Löschen</button>';
   v.innerHTML = h;
-  v.oninput = ev => { const k = ev.target.dataset.k; if (k) { x.data[k] = ev.target.value; save(); tagAssist(ev.target); } };
+  v.oninput = ev => { const k = ev.target.dataset.k; if (k) { x.data[k] = ev.target.value; saveSoon(); tagAssist(ev.target); } };
   v.onchange = null;
   v.onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.chip) { x.data[b.dataset.chip] = b.dataset.v; save(); b.parentNode.querySelectorAll('button').forEach(n => n.classList.toggle('on', n === b)); }
     else if (b.id === 'x-done') { if (!filled(x.data)) { db.ex = db.ex.filter(e => e !== x); save(); } back(); }
     else if (b.id === 'x-del') confirmDialog('Übung löschen?', 'Dieser Eintrag wird gelöscht.', 'Löschen', () => { db.ex = db.ex.filter(e => e !== x); save(); back(); });
-    else if (b.dataset.mic) {
-      const k = b.dataset.mic; b.textContent = '…'; b.disabled = true;
-      Voice.listen(b.dataset.ml).then(res => { b.textContent = '🎤'; b.disabled = false; if (res.kind !== 'heard') { if (res.kind === 'unavailable') toast('Spracheingabe nicht verfügbar.'); return; }
-        x.data[k] = appendText(x.data[k], res.text); save(); const el = v.querySelector('[data-k="' + k + '"]'); if (el) el.value = x.data[k]; });
-    }
+    else if (b.dataset.mic) dictate(b, v, k => x.data[k], (k, t) => { x.data[k] = t; });
   };
 }
 
@@ -1915,7 +2002,9 @@ function viewSettings(v) {
     else if (b.id === 'ab-now') { b.disabled = true; b.textContent = 'Sichere …'; runAutoBackup(true).then(r => { toast(r && r.ok ? 'Gesichert' + (r.info ? ': ' + r.info : '') : 'Nicht gesichert' + (r && r.info ? ': ' + r.info : '')); viewSettings(v); }); }
     else if (b.id === 'bk-load') doRestore();
     else if (b.id === 'wipe') confirmDialog('Alle Daten löschen?', 'Alle Einträge, Fotos, Übungen und Einstellungen. Das lässt sich nur mit einer Sicherung rückgängig machen.', 'Alles löschen', () => {
-      const f = freshDb(); Object.keys(db).forEach(k => delete db[k]); Object.assign(db, f); save(); Photos.clear(); applyReminders(); go('#/');
+      const f = freshDb(); Object.keys(db).forEach(k => delete db[k]); Object.assign(db, f);
+      brokenRaw = null; saveBlocked = false; try { localStorage.removeItem(BROKEN_KEY); } catch (e) {}   // "Alle Daten" heisst auch die beiseitegelegten
+      save(); Photos.clear().catch(() => toast('Die Fotos ließen sich nicht löschen.')); applyReminders(); applyPrivacy(); go('#/');
     });
   };
   v.onchange = ev => {
@@ -1927,12 +2016,12 @@ function viewSettings(v) {
     else if (id === 'ex-on') { c.exportOn = el.checked; if (!el.checked) c.exportText = false; }
     else if (id === 'ex-tx') c.exportText = el.checked;
     else if (id === 'lk-on') {
-      if (!el.checked) { c.lock = false; save(); toast('Sperre aus'); return; }
+      if (!el.checked) { c.lock = false; save(); applyPrivacy(); toast('Sperre aus'); return; }
       el.checked = false;
       let avail = false; try { avail = NATIVE.lockAvailable(); } catch (e) {}
       if (!avail) { toast('Richte zuerst eine Displaysperre ein (PIN, Muster oder Fingerabdruck) in den Android-Einstellungen.'); return; }
       // Einmal entsperren, damit klar ist, dass es klappt
-      Lock.waiter = ok => { if (ok) { c.lock = true; Lock.hiddenAt = Date.now(); save(); toast('Sperre an'); } viewSettings(v); };
+      Lock.waiter = ok => { if (ok) { c.lock = true; Lock.hiddenAt = Date.now(); save(); applyPrivacy(); toast('Sperre an'); } viewSettings(v); };
       try { NATIVE.unlock('Sperre für Lichtblick einschalten'); } catch (e) { Lock.waiter = null; }
       return;
     }
@@ -1952,23 +2041,42 @@ function viewSettings(v) {
   };
   v.oninput = null;
 }
-function doBackup(withPhotos) {
-  const done = photos => {
-    const text = JSON.stringify(makeBackup(db, photos));
-    saveFile('lichtblick-sicherung-' + today() + '.json', text).then(ok => { if (ok) { db.cfg.bkLast = today(); save(); } toast(ok ? 'Sicherung gespeichert' : 'Nicht gespeichert'); });
-  };
-  if (!withPhotos) { done({}); return; }
-  collectPhotos().then(done);
+let backupBusy = false;
+async function doBackup(withPhotos) {
+  if (backupBusy) return; backupBusy = true;
+  const name = 'lichtblick-sicherung-' + today() + '.json', mime = 'application/json';
+  let miss = 0, saved;
+  try {
+    if (NATIVE && NATIVE.saveTmp) {
+      miss = await backupToTmp('hand', withPhotos);
+      saved = new Promise(res => { saveWaiter = res; awayOk(); NATIVE.saveTmp(name, mime); });
+    } else {
+      const parts = []; miss = await backupParts(db, withPhotos ? await Photos.keys() : [], Photos.get, s => { parts.push(s); });
+      downloadFile(name, parts, mime); saved = true;
+    }
+  } catch (e) { toast('Nicht gespeichert: ' + e.message); return; } finally { backupBusy = false; }
+  const ok = await saved;
+  if (ok) { db.cfg.bkLast = today(); save(); }
+  toast(ok ? 'Sicherung gespeichert' + missText(miss) : 'Nicht gespeichert');
 }
 function doRestore() {
-  pickFile('*/*').then(f => {
-    if (!f || !f.b64) return;
-    let parsed; try { parsed = parseBackup(b64ToText(f.b64)); } catch (e) { toast('Das ist keine Lichtblick-Sicherung.'); return; }
+  if (saveBlocked) { toast('Sichere zuerst auf der Startseite die alten Daten als Datei.'); return; }
+  pickFile('*/*', true).then(f => {
+    if (!f || !f.text) return;
+    let parsed; try { parsed = parseBackup(f.text); } catch (e) { toast('Das ist keine Lichtblick-Sicherung.'); return; }
     const n = Object.keys(parsed.data.days).length, np = Object.keys(parsed.photos).length;
-    confirmDialog('Sicherung einspielen?', 'Sie enthält ' + n + ' Tage' + (np ? ' und ' + np + ' Fotos' : '') + ' und ersetzt alles, was gerade in der App ist' + (np ? '' : ' (vorhandene Fotos bleiben)') + '.', 'Einspielen', () => {
-      Object.keys(db).forEach(k => delete db[k]); Object.assign(db, parsed.data); save();
-      const ph = np ? Photos.clear().then(() => Promise.all(Object.keys(parsed.photos).map(k => Photos.put(k, parsed.photos[k])))) : Promise.resolve();
-      ph.then(() => { applyReminders(); toast('Sicherung eingespielt'); go('#/'); });
+    confirmDialog('Sicherung einspielen?', 'Sie enthält ' + n + ' Tage' + (np ? ' und ' + np + ' Fotos' : '') + ' und ersetzt alles, was gerade in der App ist' + (np ? '' : ' (vorhandene Fotos bleiben)') + '.', 'Einspielen', async () => {
+      const old = Object.assign({}, db), swap = d => { Object.keys(db).forEach(k => delete db[k]); Object.assign(db, d); save(); };
+      swap(parsed.data);
+      if (!saveOk) { swap(old); toast('Die Sicherung passt nicht in den Speicher. Es bleibt alles, wie es war.'); render(); return; }
+      let bad = 0;
+      if (np) {
+        // Erst schreiben, dann Ueberzaehlige loeschen: geht etwas schief, sind die alten Fotos nicht weg.
+        for (const k of Object.keys(parsed.photos)) await Photos.put(k, parsed.photos[k]).catch(() => { bad++; });
+        if (!bad) await Photos.keys().then(ks => Promise.all(ks.filter(k => !parsed.photos[k]).map(k => Photos.del(k)))).catch(() => {});
+      }
+      applyReminders(); applyPrivacy();
+      toast(bad ? 'Einträge eingespielt, aber ' + bad + ' von ' + np + ' Fotos ließen sich nicht speichern.' : 'Sicherung eingespielt'); go('#/');
     });
   });
 }
@@ -2156,6 +2264,14 @@ function lbTests() {
   ok('Buch als Druckfassung, Text maskiert', bh.indexOf('Tee &lt;heiß&gt;') >= 0 && bh.indexOf('<heiß>') < 0 && bh.indexOf('src="data:image/jpeg;base64,AA"') >= 0 && bookHtml(book, { '2026-12-07': 'javascript:x' }).indexOf('javascript:') < 0);
   ok('Export-Zeiträume', JSON.stringify(exportRange('lastmonth', '2027-01-10')) === '{"from":"2026-12-01","to":"2026-12-31","title":"Lichtblick · Dezember 2026"}' && exportRange('month', '2026-12-13').from === '2026-12-01' &&
     exportRange('Y2025', '2026-12-13').to === '2025-12-31' && bookData('0000-01-01', '9999-12-31', bd).from === '2026-12-05');
+  // 1.8
+  ok('Nach Mitternacht gehört der offene Abend zu gestern', eveningDate('2026-12-03', 1, { days: {} }) === '2026-12-02' && eveningDate('2026-12-03', 1, tg) === '2026-12-03' && eveningDate('2026-12-03', 5, { days: {} }) === '2026-12-03');
+  const sd = freshDb(); sd.days['2026-12-07'] = bd.days['2026-12-07']; sd.weeks = bd.weeks; sd.years = bd.years; sd.ex = bd.ex;
+  ok('Suche findet Tage, Wochen, Jahre und Übungen', [['sauna', '#/day/2026-12-07'], ['Konzert', '#/week/2026-11-30'], ['ruhe', '#/year/2026'], ['danke für', '#/ex/a']].every(([q, h]) => { const x = searchAll(q, sd); return x.length === 1 && x[0].hash === h; }) && !searchAll('gibtsnicht', sd).length);
+  ok('Treffer hervorheben, Text maskiert', markHits('Tom & Ampel <b>', 'amp') === 'Tom &amp; <mark>Amp</mark>el &lt;b&gt;');
+  const txt = 'Grüße 🌞 '.repeat(120000), by = new TextEncoder().encode(txt), enc = (o, n) => { let b = ''; for (let i = o; i < o + n; i++) b += String.fromCharCode(by[i]); return btoa(b); };
+  ok('Große Datei kommt in Stücken heil an', by.length > PART && readParts(by.length, enc, true) === txt && atob(readParts(by.length, enc, false)).length === by.length);
+  ok('Fremde Inhalte in Fotos werden verworfen', Object.keys(parseBackup(JSON.stringify(makeBackup(ex, { x: 'data:image/png;base64,AA', '2026-11-28': 'javascript:x', '2026-11-27': 'data:image/png;base64,AA' }))).photos).join() === '2026-11-27');
   const fails = out.filter(l => l.startsWith('FAIL')).length;
   console.log(out.join('\n'));
   console.log((fails ? fails + ' FEHLER' : 'Alles OK') + ' (' + (out.length - fails) + '/' + out.length + ')');
@@ -2183,9 +2299,10 @@ window.lbTalkTest = async function () {
 // ---------------------------------------------------------------- Start
 if (db.cfg.lock && lockSupported()) lockNow();   // vor allem anderen: Inhalt erst nach dem Entsperren
 applyReminders();
+applyPrivacy();
 render();
 window.lbLaunch();
-setTimeout(() => { runAutoBackup(false).then(r => { if (r && !r.ok && location.hash.replace('#', '') in { '': 1, '/': 1 }) render(); }); }, 4000);
+autoBackupSoon();
 if (/[?&]debug=1/.test(location.search)) {
   const r = lbTests(), d = document.createElement('div');
   d.className = 'card small'; d.style.borderColor = r.ok ? 'var(--good)' : 'var(--bad)';
@@ -2200,11 +2317,15 @@ function healthOsPush() {
   // Nur mit eingeschaltetem Health-OS-Export (Einstellungen), wie der Knopf.
   if (!window.HealthOS || !db.cfg.exportOn) return;
   clearTimeout(hosTimer);
-  hosTimer = setTimeout(function () { try { var t = healthOsToday(); if (t) window.HealthOS.send(today(), t); } catch (e) { /* nie die App stoeren */ } }, 1500);
+  hosTimer = setTimeout(function () {
+    // Nachts gehoert die Abendrunde noch zu gestern: dann auch den Bericht von gestern erneuern.
+    var t = today(), ds = new Date().getHours() < NIGHT_END ? [addDays(t, -1), t] : [t];
+    ds.forEach(function (d) { try { var x = healthOsToday(d); if (x) window.HealthOS.send(d, x); } catch (e) { /* nie die App stoeren */ } });
+  }, 1500);
 }
-function healthOsToday() {
+function healthOsToday(date) {
   if (!db.cfg.exportOn) return '';
-  const t = today(), d = db.days[t];
+  const t = date || today(), d = db.days[t];
   // nur Zahlen, Stichworte nur wenn in Lichtblick so eingestellt (db.cfg.exportText)
   return d && (d.m || d.e) ? exportText(t, db, db.cfg.exportText) : '';
 }
