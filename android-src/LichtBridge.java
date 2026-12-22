@@ -29,9 +29,12 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,9 +49,9 @@ import java.util.List;
  *   ueber window.lbVoice(id, 'heard'|'none'|'unavailable', text). Keine
  *   Mikrofon-Berechtigung noetig, die hat der Sprachdienst.
  * pickFile(mime): System-Dateiauswahl (Foto des Tages: "image/*", Sicherung:
- *   alle Typen). Danach window.lbFileReady(); die Web-App holt Name, MIME-Typ und
- *   Inhalt (Base64) per takePickedName/takePickedMime/takePickedFile.
- * saveFile(name, text): Dialog "Speichern unter", danach window.lbFileSaved(ok).
+ *   alle Typen). Die Datei wird in den Cache kopiert, danach window.lbFileReady();
+ *   die Web-App holt pickedName/pickedMime/pickedSize und den Inhalt in Stuecken
+ *   per pickedPart(offset, len) (Base64) und raeumt mit dropPicked() auf.
  * copyText(text): Zwischenablage.
  * setReminders(...): zwei taegliche Erinnerungen (siehe ReminderScheduler).
  *   Fragt beim ersten Einschalten die Benachrichtigungs-Berechtigung an.
@@ -57,18 +60,25 @@ import java.util.List;
  *   ueber window.lbLaunch().
  *
  * Seit 1.7:
- * saveFileAs(name, text, mime): wie saveFile, mit MIME-Typ (Markdown-Export).
+ * saveFileAs(name, text, mime): Dialog "Speichern unter" fuer kleine Texte
+ *   (Markdown-Export), danach window.lbFileSaved(ok).
  * lockAvailable() / unlock(title): Sperre ueber die Displaysperre des Handys
  *   (BiometricPrompt mit Fingerabdruck/Gesicht oder PIN, unter Android 9 der
  *   PIN-Dialog). Ergebnis ueber window.lbUnlocked(ok). Ohne Displaysperre gilt
  *   jedes unlock als erfolgreich, damit sich niemand aussperrt.
  * onAppState(resumed): aus MainActivity.onPause/onResume -> window.lbAppState.
- * pickBackupFolder() / backupFolder() / writeBackup(name, text, keep):
+ * pickBackupFolder() / backupFolder() / writeBackup(name, keep):
  *   automatische Sicherung in einen einmal gewaehlten Ordner (Storage Access
  *   Framework, dauerhafte Freigabe). Ergebnisse ueber window.lbFolderPicked(ok,
  *   name) und window.lbAutoBackupDone(ok, info). Behaelt die neuesten keep
  *   Dateien "lichtblick-auto-JJJJ-MM-TT.json", aeltere werden geloescht.
  * printHtml(title, html): Android-Druckdialog (auch "Als PDF speichern").
+ *
+ * Seit 1.8 (grosse Sicherungen mit Fotos, ohne alles im Speicher zu halten):
+ * tmpStart(slot) / tmpAppend(slot, text): Sicherung stueckweise in eine
+ *   Zwischendatei im Cache schreiben. slot "auto" -> writeBackup(name, keep),
+ *   slot "hand" -> saveTmp(name, mime) mit Dialog, danach window.lbFileSaved(ok).
+ * setPrivate(on): kein Vorschaubild in der App-Uebersicht (ab Android 13).
  *
  * Unbedenklich, weil der WebView nur das eigene gebuendelte Asset laedt.
  * Gelesen und geschrieben wird nativ ueber den ContentResolver, damit
@@ -84,14 +94,15 @@ public class LichtBridge {
     private static final String PREF_TREE = "backupTree";
     private static final String AUTO_PREFIX = "lichtblick-auto-";
     static final String EXTRA_ROUND = "lb_round";
-    private static final int MAX_BYTES = 30 * 1024 * 1024;
+    private static final int MAX_BYTES = 400 * 1024 * 1024;   // darueber passt der Text in keinen JavaScript-String
 
     private final Activity activity;
     private final WebView webView;
     private final Object lock = new Object();
     private int listenId = 0;
-    private String pickedName = null, pickedMime = null, pickedB64 = null;
+    private String pickedName = null, pickedMime = null;
     private String pendingSave = null;
+    private boolean pendingTmp = false;   // Speichern-Dialog gehoert zur Zwischendatei "hand"
     private WebView printView = null;   // haelt den Druck-WebView, bis gedruckt ist
     private String launchRound = null;
 
@@ -142,23 +153,85 @@ public class LichtBridge {
     }
 
     @JavascriptInterface
-    public String takePickedName() { synchronized (lock) { String s = pickedName; pickedName = null; return s == null ? "" : s; } }
+    public String pickedName() { synchronized (lock) { return pickedName == null ? "" : pickedName; } }
 
     @JavascriptInterface
-    public String takePickedMime() { synchronized (lock) { String s = pickedMime; pickedMime = null; return s == null ? "" : s; } }
+    public String pickedMime() { synchronized (lock) { return pickedMime == null ? "" : pickedMime; } }
 
     @JavascriptInterface
-    public String takePickedFile() { synchronized (lock) { String s = pickedB64; pickedB64 = null; return s == null ? "" : s; } }
+    public int pickedSize() { return (int) tmp("pick").length(); }   // hoechstens MAX_BYTES
 
+    /** Ein Stueck der gewaehlten Datei als Base64, "" bei Fehlern. */
     @JavascriptInterface
-    public void saveFile(final String name, final String text) {
-        saveFileAs(name, text, "application/json");
+    public String pickedPart(final int offset, final int len) {
+        try (RandomAccessFile f = new RandomAccessFile(tmp("pick"), "r")) {
+            byte[] buf = new byte[len];
+            f.seek(offset);
+            f.readFully(buf);
+            return Base64.encodeToString(buf, Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     @JavascriptInterface
-    public void saveFileAs(final String name, final String text, final String mime) {
+    public void dropPicked() { tmp("pick").delete(); }
+
+    // Zwischendateien im Cache der App: "auto", "hand" (Sicherungen), "pick" (Dateiauswahl)
+    private File tmp(String slot) { return new File(activity.getCacheDir(), "lichtblick-" + slot + ".tmp"); }
+
+    private static boolean validSlot(String slot) { return "auto".equals(slot) || "hand".equals(slot); }
+
+    @JavascriptInterface
+    public boolean tmpStart(final String slot) {
+        if (!validSlot(slot)) return false;
+        try (OutputStream os = new FileOutputStream(tmp(slot), false)) {
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean tmpAppend(final String slot, final String text) {
+        if (!validSlot(slot) || text == null) return false;
+        try (OutputStream os = new FileOutputStream(tmp(slot), true)) {
+            os.write(text.getBytes(StandardCharsets.UTF_8));
+            return true;
+        } catch (Exception e) {
+            tmp(slot).delete();   // halbe Datei nie weitergeben, Platz freimachen
+            return false;
+        }
+    }
+
+    private static void copy(InputStream in, OutputStream out, int max) throws java.io.IOException {
+        byte[] buf = new byte[65536];
+        long total = 0;
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            total += n;
+            if (total > max) throw new java.io.IOException("Datei zu gross");
+            out.write(buf, 0, n);
+        }
+    }
+
+    private void copyTmpTo(String slot, Uri target) throws java.io.IOException {
+        try (InputStream in = new FileInputStream(tmp(slot));
+             OutputStream os = activity.getContentResolver().openOutputStream(target, "wt")) {
+            if (os == null) throw new java.io.IOException("kein Stream");
+            copy(in, os, Integer.MAX_VALUE);
+        }
+    }
+
+    @JavascriptInterface
+    public void saveTmp(final String name, final String mime) { askSave(name, mime, null, true); }
+
+    @JavascriptInterface
+    public void saveFileAs(final String name, final String text, final String mime) { askSave(name, mime, text, false); }
+
+    private void askSave(final String name, final String mime, final String text, final boolean fromTmp) {
         final String type = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
-        synchronized (lock) { pendingSave = text; }
+        synchronized (lock) { pendingSave = text; pendingTmp = fromTmp; }
         activity.runOnUiThread(() -> {
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -276,6 +349,12 @@ public class LichtBridge {
         js("window.lbUnlocked && window.lbUnlocked(" + ok + ")");
     }
 
+    @JavascriptInterface
+    public void setPrivate(final boolean on) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        activity.runOnUiThread(() -> activity.setRecentsScreenshotEnabled(!on));
+    }
+
     /** Aus MainActivity.onPause (false) und onResume (true). */
     void onAppState(boolean resumed) {
         js("window.lbAppState && window.lbAppState(" + resumed + ")");
@@ -332,10 +411,11 @@ public class LichtBridge {
     }
 
     @JavascriptInterface
-    public void writeBackup(final String name, final String text, final int keep) {
+    public void writeBackup(final String name, final int keep) {
         new Thread(() -> {
             boolean ok = false;
             String info;
+            Uri fresh = null;   // neu angelegt, bei Fehlern wieder weg
             try {
                 Uri tree = backupTree();
                 if (tree == null) throw new java.io.IOException("Ordner nicht mehr erreichbar, bitte neu waehlen");
@@ -356,12 +436,9 @@ public class LichtBridge {
                         else if (n.matches("lichtblick-auto-\\d{4}-\\d\\d-\\d\\d\\.json")) own.add(new String[]{n, id});
                     }
                 }
-                if (target == null) target = DocumentsContract.createDocument(cr, dir, "application/json", name);
+                if (target == null) target = fresh = DocumentsContract.createDocument(cr, dir, "application/json", name);
                 if (target == null) throw new java.io.IOException("Datei liess sich nicht anlegen");
-                try (OutputStream os = cr.openOutputStream(target, "wt")) {
-                    if (os == null) throw new java.io.IOException("kein Stream");
-                    os.write(text.getBytes(StandardCharsets.UTF_8));
-                }
+                copyTmpTo("auto", target);
                 ok = true;
                 // Neueste zuerst (Name enthaelt das Datum); die heutige zaehlt mit
                 Collections.sort(own, (a, b) -> b[0].compareTo(a[0]));
@@ -376,7 +453,15 @@ public class LichtBridge {
                 info = name + (deleted > 0 ? ", " + deleted + " alte entfernt" : "");
             } catch (Exception e) {
                 info = e.getMessage() == null ? "Schreiben fehlgeschlagen" : e.getMessage();
+                if (fresh != null && !ok) {
+                    try {
+                        DocumentsContract.deleteDocument(activity.getContentResolver(), fresh);
+                    } catch (Exception e2) {
+                        // bleibt liegen, wird beim naechsten Mal ueberschrieben
+                    }
+                }
             }
+            tmp("auto").delete();
             js("window.lbAutoBackupDone && window.lbAutoBackupDone(" + ok + "," + JSONObject.quote(info) + ")");
         }, "Lichtblick-Sicherung").start();
     }
@@ -426,8 +511,8 @@ public class LichtBridge {
             }
             js("window.lbVoice && window.lbVoice(" + listenId + ",'" + (text.length() > 0 ? "heard" : "none") + "'," + JSONObject.quote(text) + ")");
         } else if (requestCode == REQ_OPEN) {
-            Uri uri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
-            if (uri != null) readPicked(uri);
+            final Uri uri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
+            if (uri != null) new Thread(() -> readPicked(uri), "Lichtblick-Lesen").start();
         } else if (requestCode == REQ_UNLOCK) {
             unlocked(resultCode == Activity.RESULT_OK);
         } else if (requestCode == REQ_TREE) {
@@ -457,21 +542,35 @@ public class LichtBridge {
             }
             js("window.lbFolderPicked && window.lbFolderPicked(" + ok + "," + JSONObject.quote(name) + ")");
         } else if (requestCode == REQ_SAVE) {
-            String text;
-            synchronized (lock) { text = pendingSave; pendingSave = null; }
-            Uri target = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
-            boolean ok = false;
-            if (target != null && text != null) {
-                try (OutputStream os = activity.getContentResolver().openOutputStream(target, "wt")) {
-                    if (os == null) throw new java.io.IOException("kein Stream");
-                    os.write(text.getBytes(StandardCharsets.UTF_8));
-                    ok = true;
-                } catch (Exception e) {
-                    Toast.makeText(activity, "Speichern fehlgeschlagen", Toast.LENGTH_LONG).show();
+            final String text;
+            final boolean fromTmp;
+            synchronized (lock) { text = pendingSave; pendingSave = null; fromTmp = pendingTmp; pendingTmp = false; }
+            final Uri target = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
+            new Thread(() -> {
+                boolean ok = false;
+                if (target != null && (text != null || fromTmp)) {
+                    try {
+                        if (fromTmp) {
+                            copyTmpTo("hand", target);
+                        } else {
+                            try (OutputStream os = activity.getContentResolver().openOutputStream(target, "wt")) {
+                                if (os == null) throw new java.io.IOException("kein Stream");
+                                os.write(text.getBytes(StandardCharsets.UTF_8));
+                            }
+                        }
+                        ok = true;
+                    } catch (Exception e) {
+                        toast("Speichern fehlgeschlagen");
+                    }
                 }
-            }
-            js("window.lbFileSaved && window.lbFileSaved(" + ok + ")");
+                if (fromTmp) tmp("hand").delete();
+                js("window.lbFileSaved && window.lbFileSaved(" + ok + ")");
+            }, "Lichtblick-Speichern").start();
         }
+    }
+
+    private void toast(final String msg) {
+        activity.runOnUiThread(() -> Toast.makeText(activity, msg, Toast.LENGTH_LONG).show());
     }
 
     private void readPicked(Uri uri) {
@@ -485,23 +584,18 @@ public class LichtBridge {
             // Name ist nur Zierde.
         }
         String mime = activity.getContentResolver().getType(uri);
-        try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+        try (InputStream in = activity.getContentResolver().openInputStream(uri);
+             OutputStream out = new FileOutputStream(tmp("pick"), false)) {
             if (in == null) throw new java.io.IOException("kein Stream");
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-                if (out.size() > MAX_BYTES) throw new java.io.IOException("Datei zu gross");
-            }
+            copy(in, out, MAX_BYTES);
             synchronized (lock) {
                 pickedName = name == null ? "" : name;
                 pickedMime = mime == null ? "" : mime;
-                pickedB64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             }
             js("window.lbFileReady && window.lbFileReady()");
         } catch (Exception e) {
-            Toast.makeText(activity, "Datei konnte nicht gelesen werden (max. 30 MB)", Toast.LENGTH_LONG).show();
+            tmp("pick").delete();
+            toast("Datei konnte nicht gelesen werden (max. 400 MB)");
         }
     }
 }

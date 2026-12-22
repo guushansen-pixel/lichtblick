@@ -102,5 +102,16 @@ Markierungen @Name/#Thema (`tagsIn`, `tagStats`, `tagAssist`), „Lichtblick
 ziehen“ (`drawPool`, `drawLight`), Buch-Export (`bookData`, `bookMarkdown`,
 `bookHtml`, `printHtml`). Health-OS-Format unverändert. Selbsttest 59/59,
 `lbTalkTest` grün, im Browser mit simulierter Brücke geprüft, LichtBridge gegen
-android-all kompiliert. **Am Gerät offen:** Sperre (Fingerabdruck, Rücksprung
-nach 1 Minute), Ordnerwahl und Auto-Sicherung samt Aufräumen, Druckdialog/PDF.
+android-all kompiliert. Am Gerät bestätigt: Sicherung, Sperre, Druck/PDF.
+
+v1.8 (code 11, 2026-12-22): Durchsicht ohne neue Funktionen. Tageswechsel
+(`dayCheck`: die App liegt oft über Nacht im Speicher), offener Abend bis 4 Uhr
+zählt zu gestern (`eveningDate`), Sicherungen stückweise (`backupParts`,
+`readParts`, Brücke `tmpStart`/`tmpAppend`/`saveTmp`/`pickedPart`; vorher ließen
+sich Dateien über 30 MB nicht einspielen), Auto-Sicherung auch bei Rückkehr in die
+App, `saveSoon`/`flushSave` beim Tippen (neue Eingabefelder: `saveSoon`, alles
+andere `save`), `Photos.put/del/keys` schlagen hörbar fehl, Suche über alles
+(`searchAll`), gemeinsames `dictate`. Datenmodell und Health-OS-Format
+unverändert. Selbsttest 64/64, `lbTalkTest` grün, mit simulierter Brücke
+durchgespielt, LichtBridge gegen android-all kompiliert. **Am Gerät offen:**
+Sicherung speichern und einspielen, Foto wählen, Vorschaubild bei Sperre.

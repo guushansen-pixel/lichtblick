@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8 (code 11) – 2026-12-22
+
+Durchsicht der ganzen App: Fehler behoben, nichts am Datenmodell oder am Health-OS-Format geändert.
+
+- **Falscher Tag nach der Nacht:** Lag die App über Nacht im Speicher, zeigte die Startseite noch gestern, und die Morgenrunde landete am Vortag. Jetzt aktualisiert sie sich beim Zurückkehren und um Mitternacht. Wer gerade schreibt, wird nicht unterbrochen; eine alte Runde weicht nach drei Stunden Pause der Startseite.
+- **Abendrunde nach Mitternacht:** Bis 4 Uhr gehört ein noch offener Abend zu gestern (Startseite, Erinnerung, Uhrzeit, Bericht an HealthLog).
+- **Große Sicherungen:** Dateien über 30 MB (grob ab 100 Fotos) ließen sich nicht wieder einspielen, und beim Schreiben musste alles auf einmal in den Arbeitsspeicher. Lesen und Schreiben laufen jetzt stückweise, Grenze 400 MB. Format unverändert, alte Sicherungen passen weiter.
+- **Automatische Sicherung** läuft auch bei der Rückkehr in die App, nicht nur beim Neustart.
+- **Einspielen ohne Verlust:** Passt eine Sicherung nicht in den Speicher, bleibt der alte Stand. Vorhandene Fotos werden erst entfernt, wenn die neuen gespeichert sind.
+- **Keine falschen Erfolgsmeldungen:** Lässt sich ein Foto oder Eintrag nicht speichern (Speicher voll), sagt die App das sofort.
+- **Sperre:** kein Vorschaubild des Tagebuchs in der App-Übersicht (ab Android 13). Die Ausnahme für eigene Ausflüge (Dateiauswahl usw.) gilt nur noch für den direkt folgenden.
+- **Suche** findet auch Wochen- und Jahresrückblicke und Übungen.
+- „Alle Daten löschen“ entfernt auch beiseitegelegte beschädigte Daten. Ein Diktat kann beim Seitenwechsel nicht mehr in ein Feld eines anderen Tages geraten.
+- **Tippen:** gespeichert wird 0,3 s nach dem letzten Buchstaben und sofort beim Seitenwechsel oder Verlassen der App, statt bei jedem Buchstaben alles neu zu schreiben.
+- Brücke: `tmpStart`/`tmpAppend`/`saveTmp`, `pickedName`/`pickedMime`/`pickedSize`/`pickedPart`/`dropPicked`, `setPrivate`; `writeBackup(name, keep)` ohne Text; `saveFile` und `takePicked*` entfallen.
+- Selbsttest 64/64, `lbTalkTest` grün, im Browser mit simulierter Brücke geprüft. Am Gerät ungetestet.
+
 ## 1.7 (code 10) – 2026-12-13
 
 Aus dem Vergleich mit Daylio, Day One, Five Minute Journal, Stoic und Open-Source-Apps (Daylight, Daily You, Presently, Moodiary, June). Alles offline, ohne Konto.

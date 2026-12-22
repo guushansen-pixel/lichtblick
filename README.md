@@ -14,6 +14,7 @@ tägliche Erinnerungen.
 ## Ablauf
 
 Jeden Tag eine **Morgen-** und eine **Abendrunde**, unabhängig voneinander.
+Bis 4 Uhr nachts gehört eine noch offene Abendrunde zum Vortag.
 Den Umfang wählst du pro Runde neu (Vorauswahl in den Einstellungen, auch je
 Wochentag):
 
@@ -28,7 +29,7 @@ Jede Runde hat optional „Kopf frei“ (expressives Schreiben). Dazu:
 - **Wochenrückblick** ab dem eingestellten Wochentag (Standard: Sonntag), mit
   den Lichtblicken und Durchschnitten der Woche, optional „bestes mögliches Ich“.
 - **Übungen:** Dankesbrief, mentale Subtraktion, bestes mögliches Ich.
-- **Verlauf:** Kalender, Volltextsuche, Fotos des Monats, Tagesansicht.
+- **Verlauf:** Kalender, Volltextsuche (auch Rückblicke und Übungen), Fotos des Monats, Tagesansicht.
 - **Auswertung:** Stimmung und Energie (7-Tage-Schnitt), die sechs Gewohnheiten
   mit Trend, Tage pro Woche, häufigste Wörter.
 - **Startseite:** „An diesem Tag“ (vor 1 Woche, 1 Monat, 3 Monaten, 1 Jahr),
@@ -106,11 +107,15 @@ mitschicken“ angekreuzt ist, und nie in den JSON-Block. Der
 ## Native Brücke
 
 `window.LbAndroid` aus `android-src/LichtBridge.java`: `listen` (Diktat per
-RecognizerIntent), `pickFile`/`takePicked*`, `saveFile`, `copyText`,
+RecognizerIntent), `pickFile`/`picked*`/`dropPicked`, `copyText`,
 `setReminders`, `notificationsAllowed`, `takeLaunchRound`; seit 1.7 `saveFileAs`,
 `lockAvailable`/`unlock` (→ `lbUnlocked`), `pickBackupFolder`/`backupFolder`/
 `writeBackup` (→ `lbFolderPicked`, `lbAutoBackupDone`), `printHtml` und
-`onAppState` (aus onPause/onResume → `lbAppState`). Erinnerungen in
+`onAppState` (aus onPause/onResume → `lbAppState`); seit 1.8 `tmpStart`/`tmpAppend`/
+`saveTmp` (Sicherungen gehen stückweise über eine Zwischendatei im Cache, damit
+auch viele Fotos nicht in den Arbeitsspeicher müssen; Lesen ebenso über
+`pickedPart`) und `setPrivate` (kein Vorschaubild in der App-Übersicht bei
+eingeschalteter Sperre, ab Android 13). Erinnerungen in
 `ReminderScheduler`/`ReminderReceiver`/`BootReceiver` (zwei Einmal-Alarme mit
 `setAndAllowWhileIdle`, neu geplant bei Start, Neustart und App-Update). Ein
 Tipp auf die Erinnerung öffnet die passende Runde.
