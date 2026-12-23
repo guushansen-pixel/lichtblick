@@ -25,6 +25,21 @@ cd "D:\claude code projects\lichtblick"
 .\build.ps1 -Release   # signiert -> dist\lichtblick-<v>.apk
 ```
 
+### Gerätetest am Pixel (seit 2026-12-23)
+
+Immer mit `..\apk-builder\tools\pixel.mjs`, keine eigenen adb- oder uiautomator-Skripte.
+
+1. Logik am PC prüfen (Selbsttest, Browser).
+2. Testversion bauen (`.\build.ps1` ohne `-Release`) und aus `..\apk-builder` testen:
+   `node tools\pixel.mjs test out\Lichtblick-debug-<Stempel>.apk ..\lichtblick\tools\geraetetest.mjs --shots <Ordner>`.
+   Nur prüfen, was der PC nicht kann. Sie liegt mit eigenen, leeren Daten neben der echten App und wird danach gelöscht.
+3. Echte App: `node tools\pixel.mjs update <release.apk>` (Update, Start, Absturz-Log).
+
+Fehlt `tools/geraetetest.mjs`, beim ersten Gerätetest anlegen (Muster: `..\zirkus\tools\geraetetest.mjs`)
+und vorher mit `pixel.mjs pc` ohne Handy proben. Vor jedem Lauf Daniel fragen, App und Umfang nennen;
+ein Ja gilt für genau diesen Lauf. Cloud-Sitzungen erreichen das Handy nicht: Ablauf schreiben, Lauf offen melden.
+HealthLog-Übergabe, Sicherung und Datenumzug nur an der Release-App prüfen. Details: `..\apk-builder\CLAUDE.md`.
+
 ## Konventionen
 
 - Alles in `web/index.html`, kein Framework, kein Netzwerk.
